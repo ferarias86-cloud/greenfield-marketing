@@ -835,6 +835,7 @@ async function subirFoto(path){
 async function loadAll(){
   showLoading('Cargando datos...');
   try{
+    await cargarUsuarios();
     const [t,a,e,el,s,sl,i]=await Promise.all([
       db.from('tipos').select('*').order('nombre'),
       db.from('activos').select('*').order('code'),
@@ -932,8 +933,25 @@ async function genCode(abrev){
 }
 
 // ── AUTH ──────────────────────────────────────────────────────────────────────
-// User roles by email
-const USER_ROLES={'fernando.arias@greenfield.com.bo':{name:'Luis Fernando Arias',role:'Gerente Administrativo'},'marketing@greenfield.com.bo':{name:'Gerente de Marketing',role:'Marketing'}};
+// User info from Supabase Auth metadata (automatic — no hardcoding needed)
+// Check if current user is admin
+let _currentUserRole = '';
+let _usuariosCache = {};
+function esAdmin(){return _currentUserRole==='Gerente Administrativo'||_currentUserRole==='admin';}
+
+async function cargarUsuarios(){
+  try{
+    const {data}=await db.from('usuarios').select('*');
+    if(data)data.forEach(u=>{_usuariosCache[u.email]=u;});
+  }catch(e){}
+}
+
+function getUserInfo(session){
+  const email = session?.user?.email || '';
+  const cached = _usuariosCache[email];
+  if(cached) return {name: cached.nombre||email, role: cached.rol||'Usuario'};
+  return {name: email, role: 'Usuario'};
+}
 
 async function doLogin(){
   const email=document.getElementById('loginEmail').value.trim();
@@ -944,8 +962,9 @@ async function doLogin(){
   try{
     const {data,error}=await db.auth.signInWithPassword({email,password:pass});
     if(error)throw error;
-    const ui=USER_ROLES[email]||{name:email,role:'Usuario'};
+    const ui=getUserInfo(session);
     currentUser=email;
+    _currentUserRole=ui.role;
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('userChip').textContent=ui.name+' · '+ui.role;
     document.getElementById('dashDate').textContent=new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
@@ -1937,8 +1956,9 @@ initTema();
   const {data:{session}}=await db.auth.getSession();
   if(session){
     const email=session.user.email;
-    const ui=USER_ROLES[email]||{name:email,role:'Usuario'};
+    const ui=getUserInfo(session);
     currentUser=email;
+    _currentUserRole=ui.role;
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('userChip').textContent=ui.name+' · '+ui.role;
     document.getElementById('dashDate').textContent=new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
