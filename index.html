@@ -312,6 +312,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <button class="nav-btn" onclick="showPage('entradas',this)">Entradas</button>
     <button class="nav-btn" onclick="showPage('salidas',this)">Salidas / Órdenes</button>
     <button class="nav-btn" onclick="showPage('contabilidad',this)">Contabilidad</button>
+    <button class="nav-btn" id="navUsuarios" onclick="showPage('usuarios',this)">Usuarios</button>
     <button class="nav-btn" id="navSolicitudes" onclick="showPage('solicitudes',this)">Solicitudes <span id="solPendBadge" style="display:none;background:var(--red);color:#fff;border-radius:20px;font-size:10px;padding:1px 6px;margin-left:4px;font-weight:700"></span></button>
   </nav>
   <div class="tc-bar no-print">
@@ -441,6 +442,19 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <th onclick="srt('salidas','estado')">Estado<span class="si">⇅</span></th>
           <th></th>
         </tr></thead><tbody id="tbodySalidas"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- USUARIOS -->
+    <div class="page" id="page-usuarios">
+      <div class="sh">
+        <div class="sh-title">Gestion de usuarios</div>
+        <button class="btn btn-primary" onclick="abrirModalUsuario()">+ Nuevo usuario</button>
+      </div>
+      <div class="card">
+        <div class="tw"><table><thead><tr>
+          <th>Nombre</th><th>Email</th><th>Rol</th><th>Creado</th><th></th>
+        </tr></thead><tbody id="tbodyUsuarios"></tbody></table></div>
       </div>
     </div>
 
@@ -663,6 +677,35 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <div class="ctc-mis-sol">
       <div style="font-size:14px;font-weight:600;margin-bottom:12px">Mis solicitudes</div>
       <div id="ctcMisSol"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL USUARIO -->
+<div class="modal-overlay" id="modalUsuario">
+  <div class="modal">
+    <button class="modal-close" onclick="CM('modalUsuario')">x</button>
+    <div class="modal-title" id="modalUsuarioTitulo">Nuevo usuario</div>
+    <input type="hidden" id="usuarioEditId">
+    <div class="fg">
+      <div class="full"><label class="req">Nombre completo</label><input type="text" id="usuarioNombre" placeholder="Juan Perez"></div>
+      <div class="full"><label class="req">Email</label><input type="email" id="usuarioEmail" placeholder="juan.perez@greenfield.com.bo"></div>
+      <div class="full"><label class="req">Rol</label>
+        <select id="usuarioRol">
+          <option value="Gerente Administrativo">Gerente Administrativo</option>
+          <option value="Gerente de Marketing">Gerente de Marketing</option>
+          <option value="CTC">CTC (Tecnico de Campo)</option>
+        </select>
+      </div>
+      <div class="full" id="usuarioPasswordRow">
+        <label class="req">Contrasena inicial</label>
+        <input type="password" id="usuarioPassword" placeholder="Minimo 6 caracteres">
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">El usuario podra cambiarla despues</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="CM('modalUsuario')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarUsuario()">Guardar</button>
     </div>
   </div>
 </div>
@@ -1023,6 +1066,7 @@ async function loadAll(){
       i.bajaMotivo=i.baja_motivo||'';
       return i;
     });
+    await cargarUsuariosLista();
     // Load solicitudes
     const [sq,sql]=await Promise.all([
       db.from('solicitudes').select('*').order('created_at',{ascending:false}),
@@ -1118,6 +1162,8 @@ async function doLogout(){
 function initNavVisibility(){
   const navSol=document.getElementById('navSolicitudes');
   if(navSol)navSol.style.display=esAdmin()?'':'none';
+  const navUs=document.getElementById('navUsuarios');
+  if(navUs)navUs.style.display=esAdmin()?'':'none';
 }
 function showPage(id,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -1126,11 +1172,12 @@ function showPage(id,btn){
   btn.classList.add('active');
   if(id==='contabilidad')poblarContItemSel();
   if(id==='solicitudes')renderSolicitudes();
+  if(id==='usuarios'){cargarUsuariosLista().then(renderUsuarios);}
 }
 function renderAll(){
   initNavVisibility();
   renderDashboard();renderTipos();renderActivos();renderConsumibles();renderEntradas();renderSalidas();
-  renderSolicitudes();updateSolBadge();
+  renderSolicitudes();updateSolBadge();renderUsuarios();
 }
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
@@ -1931,6 +1978,66 @@ function renderDashboard(){
     }).join('')}
       <div style="margin-top:10px"><button class="btn btn-sm" onclick="verOrden(${ultimaOrden.id})">Ver orden</button></div>`;
   } else {document.getElementById('dashUltimoEvento').innerHTML='<div class="empty">Sin entregas aún</div>'}
+}
+
+// -- USUARIOS --
+let usuariosLista=[];
+async function cargarUsuariosLista(){
+  const {data}=await db.from('usuarios').select('*').order('nombre');
+  usuariosLista=data||[];
+}
+function renderUsuarios(){
+  const nav=document.getElementById('navUsuarios');
+  if(nav)nav.style.display=esAdmin()?'':'none';
+  const tbody=document.getElementById('tbodyUsuarios');
+  if(!tbody)return;
+  const ROLES={'Gerente Administrativo':'bg-green','Gerente de Marketing':'bg-blue','CTC':'bg-amber'};
+  tbody.innerHTML=usuariosLista.length?usuariosLista.map(u=>`<tr>
+    <td><strong>${u.nombre}</strong></td>
+    <td style="color:var(--text2)">${u.email}</td>
+    <td><span class="badge ${ROLES[u.rol]||'bg-amber'}">${u.rol}</span></td>
+    <td style="color:var(--text2);font-size:12px">${(u.created_at||'').substring(0,10)}</td>
+    <td><button class="btn btn-sm" onclick="abrirModalUsuario(${u.id})">Editar</button></td>
+  </tr>`).join(''):'<tr><td colspan="5"><div class="empty">Sin usuarios</div></td></tr>';
+}
+function abrirModalUsuario(id){
+  const u=id?usuariosLista.find(x=>x.id===id):null;
+  document.getElementById('usuarioEditId').value=id||'';
+  document.getElementById('modalUsuarioTitulo').textContent=u?'Editar usuario':'Nuevo usuario';
+  document.getElementById('usuarioNombre').value=u?.nombre||'';
+  document.getElementById('usuarioEmail').value=u?.email||'';
+  document.getElementById('usuarioEmail').disabled=!!u;
+  document.getElementById('usuarioRol').value=u?.rol||'CTC';
+  document.getElementById('usuarioPasswordRow').style.display=u?'none':'';
+  document.getElementById('usuarioPassword').value='';
+  OM('modalUsuario');
+}
+async function guardarUsuario(){
+  const nombre=document.getElementById('usuarioNombre').value.trim();
+  const email=document.getElementById('usuarioEmail').value.trim();
+  const rol=document.getElementById('usuarioRol').value;
+  const password=document.getElementById('usuarioPassword').value;
+  const editId=document.getElementById('usuarioEditId').value;
+  if(!nombre){toast('El nombre es obligatorio','error');return;}
+  if(!email){toast('El email es obligatorio','error');return;}
+  if(!editId&&password.length<6){toast('La contrasena debe tener al menos 6 caracteres','error');return;}
+  showLoading(editId?'Actualizando...':'Creando usuario...');
+  try{
+    if(editId){
+      await sbUpdate('usuarios',parseInt(editId),{nombre,rol});
+      const u=usuariosLista.find(x=>x.id===parseInt(editId));
+      if(u){u.nombre=nombre;u.rol=rol;}
+      toast('Usuario actualizado','success');
+    } else {
+      const {error:signErr}=await db.auth.signUp({email,password});
+      if(signErr)throw signErr;
+      const nuevo=await sbInsert('usuarios',{email,nombre,rol});
+      usuariosLista.push(nuevo);
+      toast('Usuario creado correctamente','success');
+    }
+    CM('modalUsuario');renderUsuarios();
+  }catch(err){toast('Error: '+err.message,'error');console.error(err);}
+  finally{hideLoading();}
 }
 
 // ── SOLICITUDES (ADMIN) ──────────────────────────────────────────────────────
