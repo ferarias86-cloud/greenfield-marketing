@@ -224,6 +224,24 @@ tr:hover td{background:var(--surface2)}
 .pu-prev-name{font-weight:600;margin-bottom:2px}
 .pu-prev-size{color:var(--text2)}
 .pu-remove{background:var(--red-bg);border:1px solid var(--red-border);color:var(--red-text);border-radius:var(--radius);padding:3px 8px;cursor:pointer;font-size:11px;font-weight:600;white-space:nowrap}
+/* SOLICITUDES */
+.sol-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:12px;transition:box-shadow .15s}
+.sol-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.sol-card-header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.sol-badge-pend{background:var(--amber-bg);color:var(--amber-text);border:1px solid #FAC775;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.sol-badge-apro{background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border);padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.sol-badge-rech{background:var(--red-bg);color:var(--red-text);border:1px solid var(--red-border);padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.sol-meta{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin-bottom:10px}
+.sol-meta strong{color:var(--text)}
+.sol-items{background:var(--surface2);border-radius:var(--radius);padding:10px 14px;font-size:12px}
+.sol-item-row{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)}
+.sol-item-row:last-child{border-bottom:none}
+.alert-sol{background:var(--amber-bg);border:1px solid #FAC775;border-radius:var(--radius);padding:10px 16px;font-size:13px;color:var(--amber-text);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+/* CTC VIEW */
+.ctc-screen{min-height:100vh;background:var(--bg);display:flex;flex-direction:column}
+.ctc-header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between}
+.ctc-content{flex:1;padding:24px;max-width:800px;width:100%;margin:0 auto}
+.ctc-mis-sol{margin-top:32px}
 /* CONT TABS */
 .ctab-bar{display:flex;border-bottom:1px solid var(--border);margin-bottom:16px}
 .ctab{padding:10px 16px;font-size:13px;border:none;background:none;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;font-weight:500}
@@ -294,6 +312,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <button class="nav-btn" onclick="showPage('entradas',this)">Entradas</button>
     <button class="nav-btn" onclick="showPage('salidas',this)">Salidas / Órdenes</button>
     <button class="nav-btn" onclick="showPage('contabilidad',this)">Contabilidad</button>
+    <button class="nav-btn" id="navSolicitudes" onclick="showPage('solicitudes',this)">Solicitudes <span id="solPendBadge" style="display:none;background:var(--red);color:#fff;border-radius:20px;font-size:10px;padding:1px 6px;margin-left:4px;font-weight:700"></span></button>
   </nav>
   <div class="tc-bar no-print">
     <span style="font-size:12px;color:var(--text2);font-weight:600">Moneda:</span>
@@ -423,6 +442,22 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <th></th>
         </tr></thead><tbody id="tbodySalidas"></tbody></table></div>
       </div>
+    </div>
+
+    <!-- SOLICITUDES -->
+    <div class="page" id="page-solicitudes">
+      <div class="sh">
+        <div class="sh-title">Solicitudes de materiales</div>
+        <div style="display:flex;gap:8px">
+          <select id="filterSolEstado" onchange="renderSolicitudes()" style="width:160px">
+            <option value="">Todos los estados</option>
+            <option value="pendiente">Pendientes</option>
+            <option value="aprobada">Aprobadas</option>
+            <option value="rechazada">Rechazadas</option>
+          </select>
+        </div>
+      </div>
+      <div id="solicitudesContent"></div>
     </div>
 
     <!-- CONTABILIDAD -->
@@ -578,6 +613,90 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <div class="modal-footer no-print">
       <button class="btn" onclick="CM('modalOrden')">Cerrar</button>
       <button class="btn btn-primary" onclick="imprimirOrden()">🖨 Imprimir</button>
+    </div>
+  </div>
+</div>
+
+<!-- CTC SHELL -->
+<div id="ctcShell" class="ctc-screen" style="display:none">
+  <div class="ctc-header no-print">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="background:#0F6E56;border-radius:6px;padding:3px 5px;display:flex"><img src="" id="ctcLogo" style="height:24px;width:24px;object-fit:contain;display:block"></div>
+      <div style="font-weight:600;font-size:14px">Inventario <span style="color:var(--accent)">Marketing</span></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="user-chip" id="ctcUserChip"></div>
+      <button class="btn btn-sm btn-ghost" onclick="doLogout()">Salir</button>
+    </div>
+  </div>
+  <div class="ctc-content">
+    <div class="sh"><div class="sh-title">Nueva solicitud de materiales</div></div>
+    <div class="card">
+      <div class="msec" style="margin-top:0">Datos del evento</div>
+      <div class="fg">
+        <div class="full">
+          <label class="req">Tipo de evento</label>
+          <select id="ctcTipoEvento">
+            <option value="">Seleccionar...</option>
+            <option value="demostrativo">Demostrativo de campo</option>
+            <option value="transferencia">Transferencia de conocimiento (Nextfarming)</option>
+            <option value="masivo">Evento masivo</option>
+            <option value="corporativo">Corporativo propio</option>
+          </select>
+        </div>
+        <div><label>Nombre del evento / Cliente</label><input type="text" id="ctcNombreEvento" placeholder="Ej: Día de campo Hiroshi Chibana"></div>
+        <div><label class="req">Lugar del evento</label><input type="text" id="ctcLugar" placeholder="Ej: Finca Los Mangales - Montero"></div>
+        <div><label>Cantidad de personas estimadas</label><input type="number" min="1" id="ctcPersonas" placeholder="20"></div>
+        <div><label class="req">Fecha de entrega del material</label><input type="date" id="ctcFechaEntrega"></div>
+        <div><label>Hora de entrega</label><input type="time" id="ctcHoraEntrega"></div>
+        <div><label>Fecha de devolución del material</label><input type="date" id="ctcFechaDevolucion"></div>
+        <div><label>Hora de devolución</label><input type="time" id="ctcHoraDevolucion"></div>
+        <div class="full"><label>Observaciones</label><textarea id="ctcObs" rows="2" placeholder="Cualquier detalle adicional..."></textarea></div>
+      </div>
+      <div class="msec">Materiales solicitados</div>
+      <div id="ctcLineasContainer"></div>
+      <button class="add-line-btn" onclick="addCtcLinea()">+ Agregar otro ítem</button>
+      <div style="margin-top:16px;display:flex;justify-content:flex-end">
+        <button class="btn btn-primary" style="padding:10px 24px" onclick="enviarSolicitudCtc()">Enviar solicitud</button>
+      </div>
+    </div>
+    <div class="ctc-mis-sol">
+      <div style="font-size:14px;font-weight:600;margin-bottom:12px">Mis solicitudes</div>
+      <div id="ctcMisSol"></div>
+    </div>
+  </div>
+</div>
+
+<!-- APROBAR SOLICITUD -->
+<div class="modal-overlay" id="modalAprobarSol">
+  <div class="modal modal-lg">
+    <button class="modal-close" onclick="CM('modalAprobarSol')">×</button>
+    <div class="modal-title">Aprobar solicitud</div>
+    <input type="hidden" id="aprobarSolId">
+    <div id="aprobarSolInfo" style="background:var(--surface2);border-radius:var(--radius);padding:12px;margin-bottom:14px;font-size:13px"></div>
+    <div class="msec">Asignar ítems a entregar</div>
+    <div id="aprobarSolLineas"></div>
+    <div><label>Observaciones de la entrega</label>
+    <textarea id="aprobarSolObs" rows="2" placeholder="Opcional..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="rechazarSolicitud()">Rechazar</button>
+      <button class="btn" onclick="CM('modalAprobarSol')">Cancelar</button>
+      <button class="btn btn-primary" onclick="confirmarAprobacion()">Aprobar y generar orden</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECHAZAR SOLICITUD -->
+<div class="modal-overlay" id="modalRechazarSol">
+  <div class="modal">
+    <button class="modal-close" onclick="CM('modalRechazarSol')">×</button>
+    <div class="modal-title">Rechazar solicitud</div>
+    <input type="hidden" id="rechazarSolId">
+    <label class="req">Motivo del rechazo</label>
+    <textarea id="rechazarMotivo" rows="3" placeholder="Explica por qué se rechaza la solicitud..."></textarea>
+    <div class="modal-footer">
+      <button class="btn" onclick="CM('modalRechazarSol')">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmarRechazo()">Confirmar rechazo</button>
     </div>
   </div>
 </div>
@@ -835,7 +954,6 @@ async function subirFoto(path){
 async function loadAll(){
   showLoading('Cargando datos...');
   try{
-    await cargarUsuarios();
     const [t,a,e,el,s,sl,i]=await Promise.all([
       db.from('tipos').select('*').order('nombre'),
       db.from('activos').select('*').order('code'),
@@ -895,6 +1013,16 @@ async function loadAll(){
       i.bajaMotivo=i.baja_motivo||'';
       return i;
     });
+    // Load solicitudes
+    const [sq,sql]=await Promise.all([
+      db.from('solicitudes').select('*').order('created_at',{ascending:false}),
+      db.from('solicitudes_lineas').select('*'),
+    ]);
+    solicitudes_db=sq.data||[];
+    solicitudes_lineas_db=sql.data||[];
+    solicitudes_db.forEach(s=>{
+      s.lineas=(solicitudes_lineas_db.filter(l=>l.solicitud_id===s.id)||[]);
+    });
     document.getElementById('offlineBanner').style.display='none';
   } catch(err){
     console.error('Error loading data:', err);
@@ -933,25 +1061,8 @@ async function genCode(abrev){
 }
 
 // ── AUTH ──────────────────────────────────────────────────────────────────────
-// User info from Supabase Auth metadata (automatic — no hardcoding needed)
-// Check if current user is admin
-let _currentUserRole = '';
-let _usuariosCache = {};
-function esAdmin(){return _currentUserRole==='Gerente Administrativo'||_currentUserRole==='admin';}
-
-async function cargarUsuarios(){
-  try{
-    const {data}=await db.from('usuarios').select('*');
-    if(data)data.forEach(u=>{_usuariosCache[u.email]=u;});
-  }catch(e){}
-}
-
-function getUserInfo(session){
-  const email = session?.user?.email || '';
-  const cached = _usuariosCache[email];
-  if(cached) return {name: cached.nombre||email, role: cached.rol||'Usuario'};
-  return {name: email, role: 'Usuario'};
-}
+// User roles by email
+const USER_ROLES={'fernando.arias@greenfield.com.bo':{name:'Luis Fernando Arias',role:'Gerente Administrativo'},'marketing@greenfield.com.bo':{name:'Gerente de Marketing',role:'Marketing'}};
 
 async function doLogin(){
   const email=document.getElementById('loginEmail').value.trim();
@@ -962,9 +1073,8 @@ async function doLogin(){
   try{
     const {data,error}=await db.auth.signInWithPassword({email,password:pass});
     if(error)throw error;
-    const ui=getUserInfo(session);
+    const ui=USER_ROLES[email]||{name:email,role:'Usuario'};
     currentUser=email;
-    _currentUserRole=ui.role;
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('userChip').textContent=ui.name+' · '+ui.role;
     document.getElementById('dashDate').textContent=new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
@@ -972,7 +1082,13 @@ async function doLogin(){
     ['contDesde'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-01'});
     ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
     document.getElementById('appShell').style.display='flex';
-    await loadAll();renderAll();
+    await loadAll();
+    const userRole=_usuariosCache[email]?.rol||'Usuario';
+    if(userRole==='CTC'||userRole==='Técnico de Campo'){
+      renderAll();renderCtcView();
+    } else {
+      renderAll();
+    }
   }catch(e){
     document.getElementById('loginError').textContent=e.message?.includes('Invalid')?'Email o contraseña incorrectos':'Error: '+e.message;
     document.getElementById('loginError').style.display='';
@@ -987,14 +1103,23 @@ async function doLogout(){
 
 
 // ── NAV ───────────────────────────────────────────────────────────────────────
+function initNavVisibility(){
+  const navSol=document.getElementById('navSolicitudes');
+  if(navSol)navSol.style.display=esAdmin()?'':'none';
+}
 function showPage(id,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('page-'+id).classList.add('active');
   btn.classList.add('active');
   if(id==='contabilidad')poblarContItemSel();
+  if(id==='solicitudes')renderSolicitudes();
 }
-function renderAll(){renderDashboard();renderTipos();renderActivos();renderEntradas();renderSalidas();}
+function renderAll(){
+  initNavVisibility();
+  renderDashboard();renderTipos();renderActivos();renderConsumibles();renderEntradas();renderSalidas();
+  renderSolicitudes();updateSolBadge();
+}
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
 const gTipo=id=>tipos.find(x=>x.id===id);
@@ -1027,7 +1152,7 @@ function costoPromBsTipo(tipoId){
 }
 
 // ── SORT ──────────────────────────────────────────────────────────────────────
-const SS={tipos:{c:'nombre',d:1},activos:{c:'code',d:1},entradas:{c:'fecha',d:-1},salidas:{c:'id',d:-1}};
+const SS={tipos:{c:'nombre',d:1},activos:{c:'code',d:1},solicitudes:{c:'created_at',d:-1},entradas:{c:'fecha',d:-1},salidas:{c:'id',d:-1}};
 function srt(t,c){const s=SS[t];s.d=(s.c===c)?-s.d:1;s.c=c;if(t==='tipos')renderTipos();else if(t==='activos')renderActivos();else if(t==='entradas')renderEntradas();else renderSalidas();}
 
 // ── TIPOS ─────────────────────────────────────────────────────────────────────
@@ -1796,6 +1921,304 @@ function renderDashboard(){
   } else {document.getElementById('dashUltimoEvento').innerHTML='<div class="empty">Sin entregas aún</div>'}
 }
 
+// ── SOLICITUDES (ADMIN) ──────────────────────────────────────────────────────
+function updateSolBadge(){
+  const pend=solicitudes_db.filter(s=>s.estado==='pendiente').length;
+  const badge=document.getElementById('solPendBadge');
+  const nav=document.getElementById('navSolicitudes');
+  if(badge){badge.textContent=pend;badge.style.display=pend>0?'':'none';}
+}
+
+function solEstadoBadge(e){
+  if(e==='pendiente')return '<span class="sol-badge-pend">⏳ Pendiente</span>';
+  if(e==='aprobada')return '<span class="sol-badge-apro">✓ Aprobada</span>';
+  if(e==='rechazada')return '<span class="sol-badge-rech">✕ Rechazada</span>';
+  return '';
+}
+
+function renderSolicitudes(){
+  const filtro=document.getElementById('filterSolEstado')?.value||'';
+  const nav=document.getElementById('navSolicitudes');
+  if(nav)nav.style.display=esAdmin()?'':'none';
+  const cont=document.getElementById('solicitudesContent');
+  if(!cont)return;
+  let list=solicitudes_db.filter(s=>!filtro||s.estado===filtro);
+  if(!list.length){cont.innerHTML='<div class="empty">Sin solicitudes</div>';return;}
+  cont.innerHTML=list.map(s=>{
+    const ev=EVENTOS[s.tipo_evento];
+    const itemsHtml=(s.lineas||[]).map(l=>{
+      const t=gTipo(l.tipo_id);
+      return `<div class="sol-item-row">
+        <span class="badge ${t?.tipo==='activo'?'bg-blue':'bg-amber'}" style="font-size:10px">${t?.tipo||'?'}</span>
+        <span style="flex:1">${t?.nombre||'Ítem desconocido'}</span>
+        <strong>×${fmt(l.cantidad)}</strong>
+        ${l.detalle?`<span style="color:var(--text2);font-size:11px">${l.detalle}</span>`:''}
+      </div>`;
+    }).join('');
+    return `<div class="sol-card">
+      <div class="sol-card-header">
+        <div>
+          <div style="font-weight:700;font-size:15px;margin-bottom:4px">${s.ctc_nombre||s.ctc_email}</div>
+          <div style="font-size:12px;color:var(--text2)">${s.ctc_email} · Solicitud ${padId(s.id)}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          ${solEstadoBadge(s.estado)}
+          ${s.estado==='pendiente'&&esAdmin()?`<button class="btn btn-sm btn-primary" onclick="abrirAprobarSol(${s.id})">Revisar y aprobar</button>`:''}
+          ${s.salida_id?`<button class="btn btn-sm" onclick="verOrden(${s.salida_id})">Ver orden</button>`:''}
+        </div>
+      </div>
+      <div class="sol-meta">
+        <span>${evBadge(s.tipo_evento)}</span>
+        <span><strong>Evento:</strong> ${s.nombre_evento||'—'}</span>
+        <span><strong>Lugar:</strong> ${s.lugar_evento}</span>
+        <span><strong>Entrega:</strong> ${s.fecha_entrega}${s.hora_entrega?' '+s.hora_entrega:''}</span>
+        ${s.fecha_devolucion?`<span><strong>Devolución:</strong> ${s.fecha_devolucion}</span>`:''}
+        ${s.cantidad_personas?`<span><strong>Personas:</strong> ${s.cantidad_personas}</span>`:''}
+      </div>
+      <div class="sol-items">${itemsHtml||'<span style="color:var(--text2)">Sin ítems</span>'}</div>
+      ${s.motivo_rechazo?`<div style="margin-top:8px;padding:8px 12px;background:var(--red-bg);border-radius:var(--radius);font-size:12px;color:var(--red-text)"><strong>Motivo rechazo:</strong> ${s.motivo_rechazo}</div>`:''}
+      ${s.observaciones?`<div style="margin-top:6px;font-size:12px;color:var(--text2)"><strong>Obs:</strong> ${s.observaciones}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// Approval logic — assign specific activos and confirm consumible quantities
+let _aprobarLineas=[];
+function abrirAprobarSol(solId){
+  const s=solicitudes_db.find(x=>x.id===solId);if(!s)return;
+  document.getElementById('aprobarSolId').value=solId;
+  document.getElementById('aprobarSolObs').value='';
+  const ev=EVENTOS[s.tipo_evento];
+  document.getElementById('aprobarSolInfo').innerHTML=`
+    <div style="font-weight:600;margin-bottom:6px">${s.ctc_nombre||s.ctc_email} — Solicitud ${padId(s.id)}</div>
+    <div style="font-size:12px;color:var(--text2)">${ev?.label||s.tipo_evento} · ${s.nombre_evento||''} · ${s.lugar_evento}</div>
+    <div style="font-size:12px;color:var(--text2)">Entrega: ${s.fecha_entrega}${s.hora_entrega?' '+s.hora_entrega:''} ${s.fecha_devolucion?'· Devolución: '+s.fecha_devolucion:''}</div>`;
+  _aprobarLineas=(s.lineas||[]).map(l=>{
+    const t=gTipo(l.tipo_id);
+    return {...l,_tipo:t?.tipo||'consumible',_tipoNombre:t?.nombre||'?',_asignado:null,_cantConfirmada:l.cantidad};
+  });
+  renderAprobarLineas();
+  OM('modalAprobarSol');
+}
+
+function renderAprobarLineas(){
+  document.getElementById('aprobarSolLineas').innerHTML=_aprobarLineas.map((l,i)=>{
+    const t=gTipo(l.tipo_id);
+    if(l._tipo==='activo'){
+      const disp=activosDisponibles(l.tipo_id);
+      const opts=disp.map(a=>`<option value="${a.id}">${a.code} — ${a.descripcion||'sin descripción'} (${ESTOP[a.estadoOp]?.l||'Operativo'})</option>`).join('');
+      return `<div class="iline">
+        <div class="iline-hdr"><span class="iln">${l._tipoNombre} <span class="badge bg-blue" style="font-size:10px">Activo</span></span>
+          <span style="font-size:11px;color:var(--text2)">Solicitó: ${fmt(l.cantidad)}</span></div>
+        <div class="fg">
+          <div><label class="req">Asignar unidad específica</label>
+            <select id="asl_${i}" onchange="_aprobarLineas[${i}]._asignado=parseInt(this.value)||null">
+              <option value="">Seleccionar código...</option>${opts}
+            </select>
+            ${disp.length===0?'<div style="font-size:11px;color:var(--red-text);margin-top:3px">⚠ Sin unidades disponibles</div>':''}
+          </div>
+          <div><label>Condición al entregar</label>
+            <select id="asc_${i}" onchange="_aprobarLineas[${i}]._condicion=this.value">
+              <option value="excelente">Excelente</option>
+              <option value="bueno">Bueno</option>
+              <option value="regular">Regular</option>
+              <option value="malo">Malo</option>
+            </select>
+          </div>
+        </div>
+      </div>`;
+    } else {
+      const stk=getStockConsumible(l.tipo_id);
+      return `<div class="iline">
+        <div class="iline-hdr"><span class="iln">${l._tipoNombre} <span class="badge bg-amber" style="font-size:10px">Consumible</span></span>
+          <span style="font-size:11px;color:var(--text2)">Solicitó: ${fmt(l.cantidad)} · Stock: ${fmt(stk)}</span></div>
+        <div class="fg">
+          <div><label class="req">Cantidad a entregar</label>
+            <input type="number" min="0" max="${stk}" value="${Math.min(l.cantidad,stk)}"
+              id="asq_${i}" oninput="_aprobarLineas[${i}]._cantConfirmada=parseInt(this.value)||0">
+            ${l.cantidad>stk?`<div style="font-size:11px;color:var(--amber-text);margin-top:3px">⚠ Stock insuficiente — solicitó ${fmt(l.cantidad)}, hay ${fmt(stk)}</div>`:''}
+          </div>
+        </div>
+      </div>`;
+    }
+  }).join('');
+}
+
+async function confirmarAprobacion(){
+  const solId=parseInt(document.getElementById('aprobarSolId').value);
+  const s=solicitudes_db.find(x=>x.id===solId);if(!s)return;
+  // Validate
+  for(let i=0;i<_aprobarLineas.length;i++){
+    const l=_aprobarLineas[i];
+    if(l._tipo==='activo'){
+      const sel=document.getElementById('asl_'+i);
+      l._asignado=parseInt(sel?.value)||null;
+      if(!l._asignado){toast(`Ítem ${l._tipoNombre}: selecciona la unidad a entregar`,'error');return;}
+    } else {
+      const inp=document.getElementById('asq_'+i);
+      l._cantConfirmada=parseInt(inp?.value)||0;
+    }
+  }
+  showLoading('Generando orden...');
+  try{
+    // Create salida
+    const salidaData={destinatario:s.ctc_nombre||s.ctc_email,fecha:s.fecha_entrega,
+      tipo_evento:s.tipo_evento,lugar_evento:s.lugar_evento,obs:document.getElementById('aprobarSolObs').value.trim(),
+      estado:'pendiente',user_name:currentUser};
+    const sv=await sbInsert('salidas',salidaData);
+    const lineasCreadas=[];
+    for(const l of _aprobarLineas){
+      if(l._tipo==='activo'&&l._asignado){
+        const ld=await sbInsert('salidas_lineas',{salida_id:sv.id,tipo:'activo',tipo_id:l.tipo_id,
+          activo_id:l._asignado,cantidad:1,condicion:l._condicion||'excelente',detalle:'',devuelto:false});
+        ld.tipoId=ld.tipo_id;ld.activoId=ld.activo_id;ld.devuelto=false;
+        salidas_lineas.push(ld);lineasCreadas.push(ld);
+      } else if(l._tipo==='consumible'&&l._cantConfirmada>0){
+        const ld=await sbInsert('salidas_lineas',{salida_id:sv.id,tipo:'consumible',tipo_id:l.tipo_id,
+          activo_id:null,cantidad:l._cantConfirmada,condicion:null,detalle:'',devuelto:false});
+        ld.tipoId=ld.tipo_id;ld.activoId=null;ld.devuelto=false;
+        salidas_lineas.push(ld);lineasCreadas.push(ld);
+      }
+    }
+    sv.tipoEvento=sv.tipo_evento;sv.lugarEvento=sv.lugar_evento;sv.lineas=lineasCreadas;
+    salidas.unshift(sv);
+    // Update solicitud state
+    await sbUpdate('solicitudes',solId,{estado:'aprobada',salida_id:sv.id});
+    s.estado='aprobada';s.salida_id=sv.id;
+    toast('Solicitud aprobada — orden generada','success');
+    CM('modalAprobarSol');renderAll();
+    setTimeout(()=>verOrden(sv.id),300);
+  }catch(err){toast('Error: '+err.message,'error');console.error(err);}
+  finally{hideLoading();}
+}
+
+function rechazarSolicitud(){
+  const solId=document.getElementById('aprobarSolId').value;
+  document.getElementById('rechazarSolId').value=solId;
+  document.getElementById('rechazarMotivo').value='';
+  CM('modalAprobarSol');OM('modalRechazarSol');
+}
+
+async function confirmarRechazo(){
+  const solId=parseInt(document.getElementById('rechazarSolId').value);
+  const motivo=document.getElementById('rechazarMotivo').value.trim();
+  if(!motivo){toast('El motivo es obligatorio','error');return;}
+  showLoading('Rechazando...');
+  try{
+    await sbUpdate('solicitudes',solId,{estado:'rechazada',motivo_rechazo:motivo});
+    const s=solicitudes_db.find(x=>x.id===solId);
+    if(s){s.estado='rechazada';s.motivo_rechazo=motivo;}
+    toast('Solicitud rechazada','success');CM('modalRechazarSol');renderAll();
+  }catch(err){toast('Error: '+err.message,'error');}
+  finally{hideLoading();}
+}
+
+// ── VISTA CTC ─────────────────────────────────────────────────────────────────
+let ctcLineas=[];
+function renderCtcView(){
+  // Hide admin nav, show CTC screen
+  document.getElementById('appShell').style.display='none';
+  document.getElementById('ctcShell').style.display='flex';
+  renderMisSolicitudes();
+}
+
+function renderMisSolicitudes(){
+  const mis=solicitudes_db.filter(s=>s.ctc_email===currentUser)
+    .sort((a,b)=>b.id-a.id);
+  const cont=document.getElementById('ctcMisSol');
+  if(!cont)return;
+  if(!mis.length){cont.innerHTML='<div class="empty" style="text-align:center;color:var(--text2);padding:20px">Aún no tienes solicitudes</div>';return;}
+  cont.innerHTML=mis.map(s=>{
+    const ev=EVENTOS[s.tipo_evento];
+    return `<div class="sol-card">
+      <div class="sol-card-header">
+        <div>
+          <div style="font-weight:600">${ev?.label||s.tipo_evento} — ${s.nombre_evento||s.lugar_evento}</div>
+          <div style="font-size:12px;color:var(--text2)">${s.fecha_entrega} · Solicitud ${padId(s.id)}</div>
+        </div>
+        ${solEstadoBadge(s.estado)}
+      </div>
+      ${s.motivo_rechazo?`<div style="font-size:12px;color:var(--red-text);margin-top:6px"><strong>Motivo:</strong> ${s.motivo_rechazo}</div>`:''}
+      ${s.salida_id?`<div style="font-size:12px;color:var(--green-text);margin-top:6px">✓ Orden de entrega generada</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function addCtcLinea(){
+  ctcLineas.push({tipoId:'',cantidad:1,detalle:''});renderCtcLineas();
+}
+function delCtcLinea(i){if(ctcLineas.length>1){ctcLineas.splice(i,1);renderCtcLineas();}}
+function renderCtcLineas(){
+  const all=tipos.map(t=>`<option value="${t.id}">[${t.tipo==='activo'?'Equipo':'Consumible'}] ${t.nombre}</option>`).join('');
+  document.getElementById('ctcLineasContainer').innerHTML=ctcLineas.map((l,i)=>`
+    <div class="iline">
+      <div class="iline-hdr">
+        <span class="iln">Material ${i+1}</span>
+        ${ctcLineas.length>1?`<button class="ilr" onclick="delCtcLinea(${i})">×</button>`:''}
+      </div>
+      <div class="fg">
+        <div class="full"><label class="req">Ítem</label>
+          <select id="ctcTipo_${i}" onchange="ctcLineas[${i}].tipoId=parseInt(this.value)||''">
+            <option value="">Seleccionar ítem...</option>${all}
+          </select>
+        </div>
+        <div><label class="req">Cantidad</label>
+          <input type="number" min="1" value="${l.cantidad}" id="ctcCant_${i}"
+            oninput="ctcLineas[${i}].cantidad=parseInt(this.value)||1">
+        </div>
+        <div><label>Detalle / Especificación</label>
+          <input type="text" value="${l.detalle}" placeholder="Opcional..."
+            oninput="ctcLineas[${i}].detalle=this.value">
+        </div>
+      </div>
+    </div>`).join('');
+  ctcLineas.forEach((l,i)=>{const s=document.getElementById('ctcTipo_'+i);if(s&&l.tipoId)s.value=l.tipoId;});
+}
+
+async function enviarSolicitudCtc(){
+  const tipoEv=document.getElementById('ctcTipoEvento').value;
+  const nombreEv=document.getElementById('ctcNombreEvento').value.trim();
+  const lugar=document.getElementById('ctcLugar').value.trim();
+  const fechaEnt=document.getElementById('ctcFechaEntrega').value;
+  const horaEnt=document.getElementById('ctcHoraEntrega').value;
+  const fechaDev=document.getElementById('ctcFechaDevolucion').value;
+  const horaDev=document.getElementById('ctcHoraDevolucion').value;
+  const personas=document.getElementById('ctcPersonas').value;
+  const obs=document.getElementById('ctcObs').value.trim();
+  if(!tipoEv){toast('Selecciona el tipo de evento','error');return;}
+  if(!lugar){toast('El lugar del evento es obligatorio','error');return;}
+  if(!fechaEnt){toast('La fecha de entrega es obligatoria','error');return;}
+  if(ctcLineas.length===0||ctcLineas.every(l=>!l.tipoId)){toast('Agrega al menos un ítem','error');return;}
+  const lineasValidas=ctcLineas.filter(l=>l.tipoId);
+  if(!lineasValidas.length){toast('Selecciona al menos un ítem','error');return;}
+  showLoading('Enviando solicitud...');
+  try{
+    const sol=await sbInsert('solicitudes',{
+      ctc_email:currentUser,ctc_nombre:_usuariosCache[currentUser]?.nombre||currentUser,
+      tipo_evento:tipoEv,lugar_evento:lugar,fecha_entrega:fechaEnt,hora_entrega:horaEnt,
+      fecha_devolucion:fechaDev||null,hora_devolucion:horaDev||null,
+      nombre_evento:nombreEv||null,cantidad_personas:parseInt(personas)||null,
+      observaciones:obs||null,estado:'pendiente'
+    });
+    for(const l of lineasValidas){
+      const ld=await sbInsert('solicitudes_lineas',{solicitud_id:sol.id,tipo_id:l.tipoId,
+        cantidad:l.cantidad,detalle:l.detalle||null});
+      solicitudes_lineas_db.push(ld);
+    }
+    sol.lineas=solicitudes_lineas_db.filter(l=>l.solicitud_id===sol.id);
+    solicitudes_db.unshift(sol);
+    toast('Solicitud enviada correctamente','success');
+    // Reset form
+    ['ctcTipoEvento','ctcNombreEvento','ctcLugar','ctcFechaEntrega','ctcHoraEntrega',
+     'ctcFechaDevolucion','ctcHoraDevolucion','ctcPersonas','ctcObs'].forEach(id=>{
+      const el=document.getElementById(id);if(el)el.value='';
+    });
+    ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
+    renderCtcLineas();renderMisSolicitudes();
+  }catch(err){toast('Error: '+err.message,'error');console.error(err);}
+  finally{hideLoading();}
+}
+
 // ── CONTABILIDAD ──────────────────────────────────────────────────────────────
 let contActiveTab=1;
 function setContTab(n){contActiveTab=n;[1,2].forEach(i=>{document.getElementById('contTab'+i).style.display=i===n?'':'none';const b=document.getElementById('ctab'+i);if(b)b.className='ctab'+(i===n?' active':'');})}
@@ -1952,13 +2375,14 @@ function resetTema(){setTema('default');apFont('sans');apFS(14);document.getElem
 function abrirTemas(){document.getElementById('themePanel').classList.add('open');document.getElementById('themeOverlay').classList.add('open')}
 function cerrarTemas(){document.getElementById('themePanel').classList.remove('open');document.getElementById('themeOverlay').classList.remove('open')}
 initTema();
+// Init CTC lineas
+ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
 (async()=>{
   const {data:{session}}=await db.auth.getSession();
   if(session){
     const email=session.user.email;
-    const ui=getUserInfo(session);
+    const ui=USER_ROLES[email]||{name:email,role:'Usuario'};
     currentUser=email;
-    _currentUserRole=ui.role;
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('userChip').textContent=ui.name+' · '+ui.role;
     document.getElementById('dashDate').textContent=new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
@@ -1966,7 +2390,13 @@ initTema();
     ['contDesde'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-01'});
     ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
     document.getElementById('appShell').style.display='flex';
-    await loadAll();renderAll();
+    await loadAll();
+    const sessRole=_usuariosCache[email]?.rol||'Usuario';
+    if(sessRole==='CTC'||sessRole==='Técnico de Campo'){
+      renderAll();renderCtcView();
+    } else {
+      renderAll();
+    }
   }
 })();
 
