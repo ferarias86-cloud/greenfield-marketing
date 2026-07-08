@@ -1073,19 +1073,21 @@ async function doLogin(){
   try{
     const {data,error}=await db.auth.signInWithPassword({email,password:pass});
     if(error)throw error;
-    const ui=USER_ROLES[email]||{name:email,role:'Usuario'};
     currentUser=email;
     document.getElementById('loginScreen').style.display='none';
-    document.getElementById('userChip').textContent=ui.name+' · '+ui.role;
-    document.getElementById('dashDate').textContent=new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-    const now=new Date(),y=now.getFullYear(),m=String(now.getMonth()+1).padStart(2,'0'),lastD=new Date(y,now.getMonth()+1,0).getDate();
-    ['contDesde'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-01'});
-    ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
     await loadAll();
     const userRole=_usuariosCache[email]?.rol||'Usuario';
+    const userName=_usuariosCache[email]?.nombre||email;
+    const chip=document.getElementById('userChip');
+    if(chip)chip.textContent=userName+' · '+userRole;
     if(userRole==='CTC'||userRole==='Técnico de Campo'){
       renderCtcView();
     } else {
+      const dd=document.getElementById('dashDate');
+      if(dd)dd.textContent=new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+      const now=new Date(),y=now.getFullYear(),m=String(now.getMonth()+1).padStart(2,'0'),lastD=new Date(y,now.getMonth()+1,0).getDate();
+      ['contDesde'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-01'});
+      ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
       document.getElementById('appShell').style.display='flex';
       renderAll();
     }
@@ -2392,19 +2394,24 @@ ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
     currentUser=email;
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('userChip').textContent=ui.name+' · '+ui.role;
-    document.getElementById('dashDate').textContent=new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-    const now=new Date(),y=now.getFullYear(),m=String(now.getMonth()+1).padStart(2,'0'),lastD=new Date(y,now.getMonth()+1,0).getDate();
-    ['contDesde'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-01'});
-    ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
-    await loadAll();
+        await loadAll();
     const sessRole=_usuariosCache[email]?.rol||'Usuario';
+    const sessName=_usuariosCache[email]?.nombre||email;
+    const sessChip=document.getElementById('userChip');
+    if(sessChip)sessChip.textContent=sessName+' · '+sessRole;
+    _currentUserRole=sessRole;
     if(sessRole==='CTC'||sessRole==='Técnico de Campo'){
       renderCtcView();
     } else {
+      const dd=document.getElementById('dashDate');
+      if(dd)dd.textContent=new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+      const now=new Date(),y=now.getFullYear(),m=String(now.getMonth()+1).padStart(2,'0'),lastD=new Date(y,now.getMonth()+1,0).getDate();
+      ['contDesde'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-01'});
+      ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
       document.getElementById('appShell').style.display='flex';
       renderAll();
     }
-  }
+      }
 })();
 
 // ── PWA INSTALL PROMPT ────────────────────────────────────────────────────────
