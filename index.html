@@ -857,6 +857,15 @@ function updateTC(v){const n=parseFloat(v);if(n>0){USD_RATE=n;localStorage.setIt
 setMoneda(MONEDA,true);
 
 // ── TABLE DENSITY ─────────────────────────────────────────────────────────────
+let _currentUserRole='';
+let _usuariosCache={};
+async function cargarUsuarios(){
+  try{
+    const {data}=await db.from('usuarios').select('*');
+    if(data)data.forEach(u=>{_usuariosCache[u.email]=u;});
+  }catch(e){console.warn('cargarUsuarios:',e);}
+}
+function esAdmin(){return _currentUserRole==='Gerente Administrativo'||_currentUserRole==='admin';}
 let tcMode=localStorage.getItem('gf_tcMode')||'normal';
 function setTC(m){
   tcMode=m;localStorage.setItem('gf_tcMode',m);
@@ -954,6 +963,7 @@ async function subirFoto(path){
 async function loadAll(){
   showLoading('Cargando datos...');
   try{
+    await cargarUsuarios();
     const [t,a,e,el,s,sl,i]=await Promise.all([
       db.from('tipos').select('*').order('nombre'),
       db.from('activos').select('*').order('code'),
