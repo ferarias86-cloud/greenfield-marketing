@@ -2116,9 +2116,16 @@ async function confirmarRechazo(){
 // ── VISTA CTC ─────────────────────────────────────────────────────────────────
 let ctcLineas=[];
 function renderCtcView(){
-  // Hide admin nav, show CTC screen
-  document.getElementById('appShell').style.display='none';
-  document.getElementById('ctcShell').style.display='flex';
+  const appShell = document.getElementById('appShell');
+  const ctcShell = document.getElementById('ctcShell');
+  if(appShell) appShell.style.display='none';
+  if(ctcShell) ctcShell.style.display='flex';
+  // Set user chip
+  const chip = document.getElementById('ctcUserChip');
+  if(chip) chip.textContent = (_usuariosCache[currentUser]?.nombre||currentUser) + ' · CTC';
+  // Init form
+  if(!ctcLineas||ctcLineas.length===0) ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
+  renderCtcLineas();
   renderMisSolicitudes();
 }
 
