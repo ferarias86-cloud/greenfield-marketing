@@ -456,6 +456,13 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <th>Nombre</th><th>Email</th><th>Rol</th><th>Creado</th><th></th>
         </tr></thead><tbody id="tbodyUsuarios"></tbody></table></div>
       </div>
+      <div class="sh" style="margin-top:24px">
+        <div class="sh-title">Roles y permisos</div>
+        <button class="btn btn-primary" onclick="abrirModalRol()">+ Nuevo rol</button>
+      </div>
+      <div class="card">
+        <div id="rolesLista"></div>
+      </div>
     </div>
 
     <!-- SOLICITUDES -->
@@ -677,6 +684,26 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <div class="ctc-mis-sol">
       <div style="font-size:14px;font-weight:600;margin-bottom:12px">Mis solicitudes</div>
       <div id="ctcMisSol"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ROLES -->
+<div class="modal-overlay" id="modalRoles">
+  <div class="modal modal-lg">
+    <button class="modal-close" onclick="CM('modalRoles')">x</button>
+    <div class="modal-title" id="modalRolesTitulo">Configurar rol</div>
+    <input type="hidden" id="rolesEditNombre">
+    <div style="margin-bottom:16px">
+      <label class="req">Nombre del rol</label>
+      <input type="text" id="rolesNombre" placeholder="Ej: Supervisor de campo">
+    </div>
+    <div class="msec" style="margin-top:0">Permisos de acceso</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px" id="rolesPermisos"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="btnEliminarRol" onclick="eliminarRol()" style="display:none">Eliminar rol</button>
+      <button class="btn" onclick="CM('modalRoles')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarRol()">Guardar</button>
     </div>
   </div>
 </div>
@@ -1066,6 +1093,7 @@ async function loadAll(){
       i.bajaMotivo=i.baja_motivo||'';
       return i;
     });
+    await cargarRoles();
     await cargarUsuariosLista();
     // Load solicitudes
     const [sq,sql]=await Promise.all([
@@ -1144,6 +1172,7 @@ async function doLogin(){
       ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
       document.getElementById('appShell').style.display='flex';
       renderAll();
+      aplicarPermisosRol(userRole);
     }
   }catch(e){
     document.getElementById('loginError').textContent=e.message?.includes('Invalid')?'Email o contraseña incorrectos':'Error: '+e.message;
@@ -1172,12 +1201,12 @@ function showPage(id,btn){
   btn.classList.add('active');
   if(id==='contabilidad')poblarContItemSel();
   if(id==='solicitudes')renderSolicitudes();
-  if(id==='usuarios'){cargarUsuariosLista().then(renderUsuarios);}
+  if(id==='usuarios'){Promise.all([cargarUsuariosLista(),cargarRoles()]).then(()=>{renderUsuarios();renderRoles();});}
 }
 function renderAll(){
   initNavVisibility();
   renderDashboard();renderTipos();renderActivos();renderConsumibles();renderEntradas();renderSalidas();
-  renderSolicitudes();updateSolBadge();renderUsuarios();
+  renderSolicitudes();updateSolBadge();renderUsuarios();renderRoles();
 }
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
@@ -1980,6 +2009,122 @@ function renderDashboard(){
   } else {document.getElementById('dashUltimoEvento').innerHTML='<div class="empty">Sin entregas aún</div>'}
 }
 
+// -- ROLES --
+let rolesLista=[];
+const MODULOS_APP=[
+  {key:'dashboard',label:'Dashboard'},
+  {key:'tipos',label:'Tipos de item'},
+  {key:'activos',label:'Activos'},
+  {key:'consumibles',label:'Consumibles'},
+  {key:'entradas',label:'Entradas'},
+  {key:'salidas',label:'Salidas / Ordenes'},
+  {key:'contabilidad',label:'Contabilidad'},
+  {key:'bitacora',label:'Bitacora'},
+  {key:'solicitudes',label:'Solicitudes (aprobar)'},
+  {key:'usuarios',label:'Usuarios (gestionar)'},
+];
+
+async function cargarRoles(){
+  const {data}=await db.from('roles').select('*').order('nombre');
+  rolesLista=data||[];
+}
+
+function renderRoles(){
+  const cont=document.getElementById('rolesLista');
+  if(!cont)return;
+  if(!rolesLista.length){cont.innerHTML='<div class="empty">Sin roles definidos</div>';return;}
+  cont.innerHTML=rolesLista.map(r=>{
+    const p=r.permisos||{};
+    const activos=MODULOS_APP.filter(m=>p[m.key]).map(m=>m.label);
+    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)">
+      <div>
+        <div style="font-weight:600;margin-bottom:4px">${r.nombre}</div>
+        <div style="font-size:12px;color:var(--text2)">${activos.length?activos.join(' · '):'Sin acceso al panel'}</div>
+      </div>
+      <button class="btn btn-sm" onclick="abrirModalRol('${r.nombre}')">Editar</button>
+    </div>`;
+  }).join('');
+}
+
+function abrirModalRol(nombre){
+  const r=nombre?rolesLista.find(x=>x.nombre===nombre):null;
+  const esBase=['Gerente Administrativo','Gerente de Marketing','CTC'].includes(nombre);
+  document.getElementById('rolesEditNombre').value=nombre||'';
+  document.getElementById('modalRolesTitulo').textContent=r?'Editar rol: '+nombre:'Nuevo rol';
+  document.getElementById('rolesNombre').value=r?.nombre||'';
+  document.getElementById('rolesNombre').disabled=!!r;
+  document.getElementById('btnEliminarRol').style.display=r&&!esBase?'':'none';
+  const p=r?.permisos||{};
+  document.getElementById('rolesPermisos').innerHTML=MODULOS_APP.map(m=>`
+    <label style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--surface2);border-radius:var(--radius);cursor:pointer">
+      <input type="checkbox" id="perm_${m.key}" ${p[m.key]?'checked':''} style="width:16px;height:16px;accent-color:var(--accent)">
+      <span style="font-size:13px">${m.label}</span>
+    </label>`).join('');
+  OM('modalRoles');
+}
+
+async function guardarRol(){
+  const editNombre=document.getElementById('rolesEditNombre').value;
+  const nombre=editNombre||document.getElementById('rolesNombre').value.trim();
+  if(!nombre){toast('El nombre del rol es obligatorio','error');return;}
+  const permisos={};
+  MODULOS_APP.forEach(m=>{permisos[m.key]=document.getElementById('perm_'+m.key)?.checked||false;});
+  showLoading('Guardando rol...');
+  try{
+    if(editNombre){
+      await db.from('roles').update({permisos}).eq('nombre',editNombre);
+      const r=rolesLista.find(x=>x.nombre===editNombre);
+      if(r)r.permisos=permisos;
+    } else {
+      const {data}=await db.from('roles').insert({nombre,permisos}).select().single();
+      rolesLista.push(data);
+    }
+    toast('Rol guardado','success');
+    CM('modalRoles');renderRoles();
+  }catch(err){toast('Error: '+err.message,'error');}
+  finally{hideLoading();}
+}
+
+async function eliminarRol(){
+  const nombre=document.getElementById('rolesEditNombre').value;
+  if(!confirm('Eliminar el rol "'+nombre+'"? Los usuarios con ese rol no podran acceder.'))return;
+  showLoading('Eliminando...');
+  try{
+    await db.from('roles').delete().eq('nombre',nombre);
+    rolesLista=rolesLista.filter(r=>r.nombre!==nombre);
+    toast('Rol eliminado','success');CM('modalRoles');renderRoles();
+  }catch(err){toast('Error: '+err.message,'error');}
+  finally{hideLoading();}
+}
+
+function getPermisosRol(rolNombre){
+  const r=rolesLista.find(x=>x.nombre===rolNombre);
+  return r?.permisos||{};
+}
+
+function aplicarPermisosRol(rolNombre){
+  const p=getPermisosRol(rolNombre);
+  if(!Object.keys(p).length)return; // rol no encontrado, no restringir
+  const PAGINAS={
+    dashboard:'Dashboard',tipos:'Tipos de item',activos:'Activos',
+    consumibles:'Consumibles',entradas:'Entradas',salidas:'Salidas',
+    contabilidad:'Contabilidad',bitacora:'Bitacora',
+    solicitudes:'Solicitudes',usuarios:'Usuarios'
+  };
+  // Hide nav buttons based on permisos
+  const navMap={
+    dashboard:null, // dashboard siempre visible si tiene acceso
+    tipos:'Tipos de item',activos:'Activos',consumibles:'Consumibles',
+    entradas:'Entradas',salidas:'Salidas',contabilidad:'Contabilidad',
+    solicitudes:null,usuarios:null
+  };
+  document.querySelectorAll('.nav-btn').forEach(btn=>{
+    const txt=btn.textContent.trim().replace(/\s*\d+$/,'').trim();
+    const key=Object.entries(PAGINAS).find(([k,v])=>txt.startsWith(v.split(' ')[0]))?.[0];
+    if(key&&p[key]===false)btn.style.display='none';
+  });
+}
+
 // -- USUARIOS --
 let usuariosLista=[];
 async function cargarUsuariosLista(){
@@ -2527,6 +2672,7 @@ ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
       ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
       document.getElementById('appShell').style.display='flex';
       renderAll();
+      aplicarPermisosRol(userRole);
     }
       }
 })();
