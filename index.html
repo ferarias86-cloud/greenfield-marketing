@@ -269,7 +269,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
   <div class="loading-msg" id="loadingMsg">Cargando...</div>
 </div>
 
-<div id="offlineBanner" class="offline-banner">⚠ Sin conexión — los cambios no se están guardando</div>
+<div id="offlineBanner" class="offline-banner" style="display:none">⚠ Sin conexión — los cambios no se están guardando</div>
 <div id="installBanner" style="display:none;background:var(--green-bg);color:var(--green-text);border-bottom:1px solid var(--green-border);padding:8px 24px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:12px">
   <span>📱 Instala la app en tu celular para acceso rápido</span>
   <div style="display:flex;gap:8px">
@@ -2899,6 +2899,7 @@ function resetTema(){setTema('default');apFont('sans');apFS(14);document.getElem
 function abrirTemas(){document.getElementById('themePanel').classList.add('open');document.getElementById('themeOverlay').classList.add('open')}
 function cerrarTemas(){document.getElementById('themePanel').classList.remove('open');document.getElementById('themeOverlay').classList.remove('open')}
 initTema();
+document.getElementById('offlineBanner').style.display='none';
 // Init CTC lineas
 ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
 (async()=>{
