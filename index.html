@@ -290,7 +290,20 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <label>Contraseña</label>
     <input type="password" id="loginPass" placeholder="••••••" onkeydown="if(event.key==='Enter')doLogin()">
     <div id="loginError" style="display:none;margin-top:10px;padding:9px 12px;background:var(--red-bg);color:var(--red-text);border-radius:var(--radius);font-size:13px;border:1px solid var(--red-border)"></div>
-    <div style="margin-top:18px"><button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="doLogin()">Ingresar</button></div>
+    <div id="recuperacionPanel" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px">Recuperar contraseña</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Ingresa tu email y te enviaremos un link para crear una nueva contraseña.</div>
+      <input type="email" id="recuperacionEmail" placeholder="tu.nombre@greenfield.com.bo" style="margin-bottom:8px">
+      <button class="btn btn-primary" style="width:100%" onclick="enviarRecuperacion()">Enviar link de recuperación</button>
+      <div id="recuperacionMsg" style="display:none;font-size:12px;text-align:center;margin-top:8px;color:var(--green-text)"></div>
+      <div style="text-align:center;margin-top:8px">
+        <a href="#" style="font-size:12px;color:var(--text2);text-decoration:none" onclick="ocultarRecuperacion();return false;">Volver al login</a>
+      </div>
+    </div>
+    <div style="margin-top:18px"><button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="doLogin()">Ingresar</button>
+    <div style="text-align:center;margin-top:12px">
+      <a href="#" style="font-size:13px;color:var(--accent);text-decoration:none" onclick="mostrarRecuperacion();return false;">¿Olvidaste tu contraseña?</a>
+    </div></div>
     
   </div>
 </div>
@@ -311,7 +324,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <button class="nav-btn" onclick="showPage('activos',this)">Activos</button>
     <button class="nav-btn" onclick="showPage('entradas',this)">Entradas</button>
     <button class="nav-btn" onclick="showPage('salidas',this)">Salidas / Órdenes</button>
-    <button class="nav-btn" onclick="showPage('contabilidad',this)">Contabilidad</button>
+    <button class="nav-btn" onclick="showPage('contabilidad',this)">Inventario</button>
     <button class="nav-btn" id="navUsuarios" onclick="showPage('usuarios',this)">Usuarios</button>
     <button class="nav-btn" id="navSolicitudes" onclick="showPage('solicitudes',this)">Solicitudes <span id="solPendBadge" style="display:none;background:var(--red);color:#fff;border-radius:20px;font-size:10px;padding:1px 6px;margin-left:4px;font-weight:700"></span></button>
   </nav>
@@ -483,7 +496,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
 
     <!-- CONTABILIDAD -->
     <div class="page" id="page-contabilidad">
-      <div class="sh"><div class="sh-title">Contabilidad</div><button class="btn btn-primary" onclick="imprimirContabilidad()">🖨 Imprimir</button></div>
+      <div class="sh"><div class="sh-title">Inventario</div><button class="btn btn-primary" onclick="imprimirContabilidad()">🖨 Imprimir</button></div>
       <div class="ctab-bar">
         <button class="ctab active" id="ctab1" onclick="setContTab(1)">Movimientos por ítem</button>
         <button class="ctab" id="ctab2" onclick="setContTab(2)">Saldo general</button>
@@ -528,7 +541,24 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <option value="activo">Activo (se presta y devuelve)</option>
         </select>
       </div>
-      <div><label>Unidad de medida</label><input type="text" id="tiUnidad" placeholder="unidades, cajas…"></div>
+      <div>
+        <label>Unidad de medida</label>
+        <select id="tiUnidad" onchange="toggleUnidadOtra()">
+          <option value="unidades">Unidades</option>
+          <option value="cajas">Cajas</option>
+          <option value="paquetes">Paquetes</option>
+          <option value="rollos">Rollos</option>
+          <option value="metros">Metros</option>
+          <option value="kg">Kilogramos (kg)</option>
+          <option value="litros">Litros</option>
+          <option value="juegos">Juegos</option>
+          <option value="sets">Sets</option>
+          <option value="pares">Pares</option>
+          <option value="hojas">Hojas</option>
+          <option value="otra">Otra (escribir abajo)</option>
+        </select>
+        <input type="text" id="tiUnidadOtra" placeholder="Escribir unidad..." style="display:none;margin-top:6px">
+      </div>
       <div id="tiAbrevRow">
         <label class="req">Abreviatura para código</label>
         <input type="text" id="tiAbrev" placeholder="blsn, drn, strlk…" maxlength="8" oninput="this.value=this.value.toLowerCase().replace(/[^a-z0-9]/g,'')">
@@ -536,6 +566,23 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       </div>
       <div><label>Stock mínimo de alerta</label><input type="number" id="tiStockMin" value="1" min="0"></div>
       <div class="full"><label>Descripción</label><textarea id="tiDesc" rows="2" placeholder="Características generales del tipo…"></textarea></div>
+      <div class="full">
+        <label>Foto del item</label>
+        <div class="pu-area" id="puAreaTipo">
+          <input type="file" id="tipoFotoFile" accept="image/*" onchange="onFotoSelTipo(this)">
+          <div class="pu-icon">&#128247;</div>
+          <div class="pu-txt">Toca aqui para seleccionar una foto</div>
+        </div>
+        <div class="pu-prev" id="puPrevTipo" style="display:none">
+          <img id="puImgTipo" src="">
+          <div class="pu-prev-info">
+            <div class="pu-prev-name" id="puNameTipo"></div>
+            <div class="pu-prev-size" id="puSizeTipo"></div>
+          </div>
+          <button class="pu-remove" onclick="clearFotoSelTipo()">X Quitar</button>
+        </div>
+        <input type="hidden" id="tipoFoto">
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="CM('modalTipo')">Cancelar</button>
@@ -605,7 +652,8 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
 <div class="modal-overlay" id="modalSalida">
   <div class="modal modal-lg">
     <button class="modal-close" onclick="CM('modalSalida')">×</button>
-    <div class="modal-title">Nueva orden de entrega</div>
+    <div class="modal-title" id="modalSalidaTitulo">Nueva orden de entrega</div>
+    <input type="hidden" id="sEditId">
     <div class="fg">
       <div><label class="req">Destinatario</label><input type="text" id="sDestinatario" placeholder="Nombre completo"></div>
       <div><label class="req">Fecha</label><input type="date" id="sFecha"></div>
@@ -716,7 +764,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <input type="hidden" id="usuarioEditId">
     <div class="fg">
       <div class="full"><label class="req">Nombre completo</label><input type="text" id="usuarioNombre" placeholder="Juan Perez"></div>
-      <div class="full"><label class="req">Email</label><input type="email" id="usuarioEmail" placeholder="juan.perez@greenfield.com.bo"></div>
+      <div class="full"><label class="req">Email</label><input type="email" id="usuarioEmail" placeholder="juan.perez@greenfield.com.bo" pattern=".*@greenfield\.com\.bo"></div>
       <div class="full"><label class="req">Rol</label>
         <select id="usuarioRol">
           <option value="Gerente Administrativo">Gerente Administrativo</option>
@@ -787,6 +835,33 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <div class="modal-footer">
       <button class="btn" onclick="CM('modalDevolucion')">Cancelar</button>
       <button class="btn btn-primary" onclick="confirmarDevolucion()">Confirmar devolución</button>
+    </div>
+  </div>
+</div>
+
+<!-- ANULACION DE ENTRADA -->
+<div class="modal-overlay" id="modalAnularEntrada">
+  <div class="modal">
+    <button class="modal-close" onclick="CM('modalAnularEntrada')">x</button>
+    <div class="modal-title">Anular entrada</div>
+    <input type="hidden" id="anularEntradaId">
+    <div id="anularEntradaInfo" style="background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--radius);padding:12px 14px;font-size:13px;color:var(--red-text);margin-bottom:14px"></div>
+    <div style="background:var(--amber-bg);border:1px solid #FAC775;border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--amber-text);margin-bottom:14px">
+      Advertencia: Esta accion revertira el stock. Los activos creados quedaran como Error de registro. No se puede deshacer.
+    </div>
+    <label class="req">Motivo de anulacion</label>
+    <select id="anularMotivo">
+      <option value="factura_incorrecta">Factura incorrecta</option>
+      <option value="cantidad_incorrecta">Cantidad incorrecta</option>
+      <option value="item_incorrecto">Item incorrecto</option>
+      <option value="duplicado">Registro duplicado</option>
+      <option value="otro">Otro</option>
+    </select>
+    <label>Detalle del motivo</label>
+    <textarea id="anularDetalle" rows="2" placeholder="Describe el error..."></textarea>
+    <div class="modal-footer">
+      <button class="btn" onclick="CM('modalAnularEntrada')">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmarAnulacion()">Anular entrada</button>
     </div>
   </div>
 </div>
@@ -1018,6 +1093,43 @@ function loadFotoExistente(url){
   document.getElementById('puPrev').style.display = 'flex';
 }
 
+function onFotoSelTipo(input){
+  const file=input.files[0];if(!file)return;
+  window._fotoFileTipo=file;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    document.getElementById('puImgTipo').src=e.target.result;
+    document.getElementById('puNameTipo').textContent=file.name;
+    document.getElementById('puSizeTipo').textContent=(file.size/1024).toFixed(1)+' KB';
+    document.getElementById('puPrevTipo').style.display='flex';
+    document.getElementById('puAreaTipo').querySelector('.pu-txt').textContent='Foto lista';
+  };reader.readAsDataURL(file);
+}
+function clearFotoSelTipo(){
+  window._fotoFileTipo=null;
+  const fi=document.getElementById('tipoFotoFile');if(fi)fi.value='';
+  const hid=document.getElementById('tipoFoto');if(hid)hid.value='';
+  const prev=document.getElementById('puPrevTipo');if(prev)prev.style.display='none';
+}
+function resetFotoTipo(){clearFotoSelTipo();}
+function loadFotoExistenteTipo(url){
+  if(!url)return;
+  document.getElementById('tipoFoto').value=url;
+  document.getElementById('puImgTipo').src=url;
+  document.getElementById('puNameTipo').textContent='Foto actual';
+  document.getElementById('puSizeTipo').textContent='';
+  document.getElementById('puPrevTipo').style.display='flex';
+}
+async function subirFotoTipo(path){
+  const file=window._fotoFileTipo;
+  if(!file)return document.getElementById('tipoFoto').value||null;
+  const ext=file.name.split('.').pop().toLowerCase();
+  const fileName=path+'_'+Date.now()+'.'+ext;
+  const {error}=await db.storage.from('fotos-activos').upload(fileName,file,{upsert:true});
+  if(error){toast('Error subiendo foto: '+error.message,'error');return null;}
+  const {data:{publicUrl}}=db.storage.from('fotos-activos').getPublicUrl(fileName);
+  window._fotoFileTipo=null;return publicUrl;
+}
 async function subirFoto(path){
   if(!_fotoFile) return document.getElementById('acFoto').value || null;
   const ext = _fotoFile.name.split('.').pop().toLowerCase();
@@ -1532,7 +1644,9 @@ function renderEntradas(){
       <td style="text-align:right">${r.cUnitBs?fmtD(r.cUnitBs):''}${r.cUnitUSD?' '+fmtDusd(r.cUnitUSD):''}</td>
       <td style="text-align:right;font-weight:600">${fmtD(r.totalBs)}</td>
       <td style="font-size:11px">${r.activosCreados.length?r.activosCreados.map(id=>{const a=gActivo(id);return a?`<span class="code">${a.code}</span> `:''}).join(''):'—'}</td>
-      <td><button class="btn btn-sm" onclick="abrirModalEntrada(${r._eid})">Editar</button></td>
+      <td><button class="btn btn-sm" onclick="abrirModalEntrada(${r._eid})">Editar</button>
+        ${_currentUserRole==='Gerente Administrativo'&&r.estado!=='anulado'?`<button class="btn btn-sm btn-danger" onclick="abrirAnularEntrada(${r._eid})">Anular</button>`:''}
+        ${r.estado==='anulado'?'<span class="badge bg-red">Anulada</span>':''}</td>
     </tr>`).join(''):'<tr><td colspan="10"><div class="empty">Sin entradas</div></td></tr>';
 }
 
@@ -1591,6 +1705,21 @@ function renderEvFields(){
   if(!tipo){c.innerHTML='';return}
   const ev=EVENTOS[tipo];
   c.innerHTML=`<div class="ev-fields"><div class="ev-lbl">${ev.label}</div><label class="req">${ev.campo}</label><input type="text" id="sLugar" placeholder="${ev.campo}…"></div>`;
+}
+async function editarOrden(salidaId){
+  const s=salidas.find(x=>x.id===salidaId);
+  if(!s){toast('Orden no encontrada','error');return}
+  if(s.estado!=='pendiente'){toast('Solo se pueden editar ordenes pendientes','error');return}
+  document.getElementById('sEditId').value=salidaId;
+  const t=document.getElementById('modalSalidaTitulo');if(t)t.textContent='Editar orden '+padId(salidaId);
+  document.getElementById('sDestinatario').value=s.destinatario||'';
+  document.getElementById('sFecha').value=s.fecha||'';
+  document.getElementById('sTipoEvento').value=s.tipo_evento||s.tipoEvento||'';
+  document.getElementById('sObs').value=s.obs||'';
+  renderEvFields();
+  setTimeout(()=>{const lEl=document.getElementById('sLugar');if(lEl)lEl.value=s.lugar_evento||s.lugarEvento||'';},50);
+  sLineas=(s.lineas||[]).map(l=>({modo:l.tipo,tipoId:l.tipoId,activoId:l.activoId,cantidad:l.cantidad,condicion:l.condicion||'excelente',detalle:l.detalle||''}));
+  renderSLineas();OM('modalSalida');
 }
 async function guardarSalida(){
   const dest=document.getElementById('sDestinatario').value.trim();
@@ -1665,6 +1794,7 @@ function renderSalidas(){
       <td>${estadoBadge(s.estado)}</td>
       <td><div class="ra">
         <button class="btn btn-sm" onclick="verOrden(${s.id})">Ver</button>
+        ${s.estado==='pendiente'?`<button class="btn btn-sm" onclick="editarOrden(${s.id})">Editar</button>`:''}
         ${s.estado==='pendiente'?`<button class="btn btn-sm btn-success" onclick="cambiarEstado(${s.id},'entregado')">✓ Entregado</button>`:''}
         ${s.estado==='pendiente'?`<button class="btn btn-sm btn-danger" onclick="cambiarEstado(${s.id},'cancelado')">Cancelar</button>`:''}
       </div></td>
@@ -1943,14 +2073,29 @@ function imprimirBitacora(){
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────────
 function getGastoMensual(tipo){
-  const now=new Date();const months=[];
-  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push({year:d.getFullYear(),month:d.getMonth(),label:MESES[d.getMonth()]+' '+d.getFullYear().toString().slice(-2),totalBs:0})}
-  entradas.forEach(e=>{(e.lineas||[]).forEach(l=>{
-    const t=gTipo(l.tipoId);if(!t||t.tipo!==tipo)return;
-    const d=new Date(e.fecha);const m=months.find(x=>x.year===d.getFullYear()&&x.month===d.getMonth());
-    if(!m)return;m.totalBs+=(l.costoUnitBs||0)*l.cantidad+(l.costoUnitUSD||0)*l.cantidad*USD_RATE;
-  })}); return months;
+  const now=new Date();
+  const year=now.getFullYear();
+  const meses=[];
+  for(let m=0;m<12;m++){
+    const label=new Date(year,m,1).toLocaleDateString('es-BO',{month:'short'});
+    let total=0;
+    entradas.filter(e=>e.estado!=='anulado').forEach(en=>{
+      const d=new Date(en.fecha||'');
+      if(d.getFullYear()===year&&d.getMonth()===m){
+        en.lineas.forEach(l=>{
+          const t=gTipo(l.tipoId);
+          if(t&&t.tipo===tipo){
+            total+=(l.costoUnitBs||0)*l.cantidad+(l.costoUnitUSD||0)*l.cantidad*(USD_RATE||6.96);
+          }
+        });
+      }
+    });
+    meses.push({label,totalBs:total});
+  }
+  return meses;
 }
+
+
 function renderGastoChart(cid,meses){
   const vals=meses.map(m=>MONEDA==='USD'?m.totalBs/USD_RATE:m.totalBs);const max=Math.max(...vals,1);
   document.getElementById(cid).innerHTML=meses.map((m,i)=>`
@@ -1959,75 +2104,105 @@ function renderGastoChart(cid,meses){
     <div style="min-width:90px;text-align:right;font-size:12px;font-weight:600">${MONEDA==='USD'?fmtUSD(vals[i]):fmtM(vals[i])}</div></div>`).join('');
 }
 function renderDashboard(){
-  const totalActTipos=tipos.filter(t=>t.tipo==='activo').length;
-  const totalActUnits=activos.length;
-  const enCampo=activos.filter(a=>activoEnCampo(a.id)).length;
-  const stockBajoList=tipos.filter(t=>{if(t.tipo==='activo')return activosDisponibles(t.id).length<=(t.stockMin||0);return getStockConsumible(t.id)<=(t.stockMin||0)&&(t.stockMin||0)>0;});
-  const pendOrdenes=salidas.filter(s=>s.estado==='pendiente').length;
-  let valActivosBs=0;activos.filter(a=>!['baja','error'].includes(a.estadoOp)).forEach(a=>valActivosBs+=(a.costoUnitBs||0)+(a.costoUnitUSD||0)*USD_RATE);
-  let valConsBs=0;tipos.filter(t=>t.tipo==='consumible').forEach(t=>{valConsBs+=costoPromBsTipo(t.id)*Math.max(getStockConsumible(t.id),0)});
-  document.getElementById('dashMetrics').innerHTML=`
-    <div class="metric"><div class="ml">Tipos de activo</div><div class="mv mv-blue">${totalActTipos}</div></div>
-    <div class="metric"><div class="ml">Unidades activos</div><div class="mv mv-blue">${totalActUnits}</div></div>
-    <div class="metric"><div class="ml">Activos en campo</div><div class="mv ${enCampo>0?'mv-amber':''}">${enCampo}</div></div>
-    <div class="metric"><div class="ml">Stock bajo / agotado</div><div class="mv ${stockBajoList.length>0?'mv-amber':'mv-green'}">${stockBajoList.length}</div></div>
-    <div class="metric"><div class="ml">Órdenes pendientes</div><div class="mv ${pendOrdenes>0?'mv-amber':'mv-green'}">${pendOrdenes}</div></div>
-    <div class="metric" title="Valor activos operativos al costo de compra"><div class="ml">Valor activos</div><div class="mv mv-blue" style="font-size:14px">${valActivosBs?fmtD(valActivosBs):'—'}</div></div>
-    <div class="metric" title="Valor consumibles en stock al costo promedio"><div class="ml">Valor consumibles</div><div class="mv mv-amber" style="font-size:14px">${valConsBs?fmtD(valConsBs):'—'}</div></div>`;
-  document.getElementById('dashAlerts').innerHTML=stockBajoList.map(t=>{
-    const isA=t.tipo==='activo';const cur=isA?activosDisponibles(t.id).length:getStockConsumible(t.id);
-    return `<div class="alert-low">⚠ <strong>${t.nombre}</strong>: ${isA?cur+' disponibles':cur+' '+t.unidad} (mínimo: ${t.stockMin||0})</div>`;
-  }).join('');
-  const monLabel=MONEDA==='USD'?'USD':'Bs';
-  ['gaMoneda1','gaMoneda2'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=monLabel});
-  renderGastoChart('gastoActivos',getGastoMensual('activo'));
-  renderGastoChart('gastoConsumibles',getGastoMensual('consumible'));
-  document.getElementById('dashStock').innerHTML=tipos.map(t=>{
-    const esA=t.tipo==='activo';const s=esA?activosDisponibles(t.id).length:getStockConsumible(t.id);
-    const color=s<=0?'var(--red)':s<=(t.stockMin||0)?'var(--amber)':'var(--green)';
-    const pct=(t.stockMin||0)>0?Math.min(100,Math.round(s/Math.max(s,t.stockMin||0)*100)):100;
-    return `<div class="stock-row">
-      <div style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.nombre} <span style="font-size:10px;color:var(--text3)">(${t.tipo})</span></div>
-      <div class="sbw"><div class="sb" style="width:${pct}%;background:${color}"></div></div>
-      <div style="font-size:12px;font-weight:700;min-width:28px;text-align:right;color:${color}">${fmt(s)}</div>
+  // ── Cálculos base ────────────────────────────────────────────────────────
+  const totalActTipos = tipos.filter(t=>t.tipo==='activo').length;
+  const totalActUnits = activos.filter(a=>!['baja','error'].includes(a.estadoOp)).length;
+  const totalConsTipos = tipos.filter(t=>t.tipo==='consumible').length;
+
+  // Activos con problemas (no operativos)
+  const ESTADOS_PROB = ['dañado','mantenimiento','fuera','suspendido'];
+  const activosConProblema = activos.filter(a=>ESTADOS_PROB.includes(a.estadoOp));
+
+  // Órdenes pendientes de devolución (activos que salieron y no volvieron)
+  const pendDev = salidas.filter(s=>s.estado!=='cancelado').reduce((sum,s)=>{
+    return sum + (s.lineas||[]).filter(l=>l.tipo==='activo'&&!l.devuelto).length;
+  },0);
+
+  // Stock bajo
+  const stockBajoList = tipos.filter(t=>{
+    if(t.tipo==='activo') return activosDisponibles(t.id).length<=(t.stockMin||0);
+    return getStockConsumible(t.id)<=(t.stockMin||0)&&(t.stockMin||0)>0;
+  });
+
+  // Gasto anual por mes
+  const totalOrdenes = salidas.filter(s=>s.estado!=='cancelado').length;
+
+  // ── Métricas principales ──────────────────────────────────────────────────
+  document.getElementById('dashMetrics').innerHTML = `
+    <div class="metric" style="border-left:3px solid var(--accent)">
+      <div class="ml">Activos operativos</div>
+      <div class="mv mv-green">${totalActUnits}</div>
+    </div>
+    <div class="metric" style="border-left:3px solid var(--accent)">
+      <div class="ml">Tipos de activo</div>
+      <div class="mv">${totalActTipos}</div>
+    </div>
+    <div class="metric" style="border-left:3px solid var(--amber)">
+      <div class="ml">Consumibles</div>
+      <div class="mv">${totalConsTipos} tipos</div>
+    </div>
+    <div class="metric" style="border-left:3px solid ${activosConProblema.length>0?'var(--red)':'var(--accent)'}">
+      <div class="ml">Con problemas</div>
+      <div class="mv ${activosConProblema.length>0?'mv-red':'mv-green'}">${activosConProblema.length}</div>
+    </div>
+    <div class="metric" style="border-left:3px solid ${pendDev>0?'var(--amber)':'var(--accent)'}">
+      <div class="ml">Pend. devolución</div>
+      <div class="mv ${pendDev>0?'mv-amber':'mv-green'}">${pendDev}</div>
+    </div>
+    <div class="metric" style="border-left:3px solid var(--blue)">
+      <div class="ml">Órdenes totales</div>
+      <div class="mv mv-blue">${totalOrdenes}</div>
+    </div>
+    <div class="metric" style="border-left:3px solid var(--red)">
+      <div class="ml">Stock bajo</div>
+      <div class="mv ${stockBajoList.length>0?'mv-red':'mv-green'}">${stockBajoList.length}</div>
     </div>`;
-  }).join('')||'<div class="empty">Sin ítems</div>';
-  const ultimaOrden=[...salidas].sort((a,b)=>b.fecha.localeCompare(a.fecha)).find(s=>s.estado!=='cancelado');
-  if(ultimaOrden){
-    const tipoEv=ultimaOrden.tipo_evento||ultimaOrden.tipoEvento;const lugarEv=ultimaOrden.lugar_evento||ultimaOrden.lugarEvento;
-    document.getElementById('dashUltimoEvento').innerHTML=`
-      <div style="font-size:13px;margin-bottom:6px">${evBadge(tipoEv)}</div>
-      <div style="font-size:15px;font-weight:700;margin-bottom:4px">${lugarEv}</div>
-      <div style="font-size:13px;color:var(--text2);margin-bottom:10px"><strong>${ultimaOrden.destinatario}</strong> · ${ultimaOrden.fecha}</div>
-      ${(ultimaOrden.lineas||[]).map(l=>{const a=gActivo(l.activoId);const t=gTipo(l.tipoId);return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:13px">
-        ${a?`<span class="code">${a.code}</span>`:''} <span style="flex:1">${t?.nombre||'—'}</span>
-        <span>${fmt(l.cantidad)}</span>${l.condicion?condBadge(l.condicion):''}
-        ${l.tipo==='activo'&&!l.devuelto?'<span class="badge bg-amber" style="font-size:10px">Por devolver</span>':''}
+
+  // ── Activos con problemas ─────────────────────────────────────────────────
+  const probSection = document.getElementById('dashActivosProblema');
+  if(probSection){
+    const ESTLABEL = {dañado:'Dañado',mantenimiento:'Mantenimiento',fuera:'Fuera de servicio',suspendido:'Suspendido'};
+    const ESTCOLOR = {dañado:'bg-red',mantenimiento:'bg-amber',fuera:'bg-red',suspendido:'bg-amber'};
+    probSection.innerHTML = activosConProblema.length===0
+      ? '<div class="empty" style="padding:12px;color:var(--green-text)">✓ Todos los activos están operativos</div>'
+      : activosConProblema.map(a=>{
+          const t=gTipo(a.tipoId);
+          return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+            ${a.foto?`<img src="${a.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:13px">${t?.nombre||'—'}</div>
+              <div style="font-size:11px;color:var(--text2)">${a.code}</div>
+            </div>
+            <span class="badge ${ESTCOLOR[a.estadoOp]||'bg-amber'}">${ESTLABEL[a.estadoOp]||a.estadoOp}</span>
+            <button class="btn btn-sm" onclick="showPage('bitacora',document.querySelector('[onclick*=bitacora]'));verBitacora(${a.id})">Ver</button>
+          </div>`;
+        }).join('');
+  }
+
+  // ── Alertas de stock bajo ─────────────────────────────────────────────────
+  const alertEl = document.getElementById('dashAlerts');
+  if(alertEl){
+    alertEl.innerHTML = stockBajoList.map(t=>{
+      const stk = t.tipo==='activo'?activosDisponibles(t.id).length:getStockConsumible(t.id);
+      const badge = t.tipo==='activo'?'bg-blue':'bg-amber';
+      return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+        ${t.foto?`<img src="${t.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
+        <div style="flex:1">
+          <div style="font-weight:600;font-size:13px">${t.nombre}</div>
+          <div style="font-size:11px;color:var(--text2)">Stock: <strong style="color:var(--red-text)">${fmt(stk)}</strong> / Mín: ${fmt(t.stockMin||0)} ${t.unidad}</div>
+        </div>
+        <span class="badge ${badge}">${t.tipo==='activo'?'Activo':'Consumible'}</span>
       </div>`;
-    }).join('')}
-      <div style="margin-top:10px"><button class="btn btn-sm" onclick="verOrden(${ultimaOrden.id})">Ver orden</button></div>`;
-  } else {document.getElementById('dashUltimoEvento').innerHTML='<div class="empty">Sin entregas aún</div>'}
+    }).join('') || '<div class="empty" style="padding:12px;color:var(--green-text)">✓ Todos los stocks están sobre el mínimo</div>';
+  }
+
+  // ── Gráfico de líneas anual ───────────────────────────────────────────────
+  const monLabel = MONEDA==='USD'?'USD':'Bs';
+  const gaM = document.getElementById('gaMoneda1');
+  if(gaM) gaM.textContent = monLabel;
+  setTimeout(()=>renderGastoChart(),50);
 }
 
-// -- ROLES --
-let rolesLista=[];
-const MODULOS_APP=[
-  {key:'dashboard',label:'Dashboard'},
-  {key:'tipos',label:'Tipos de item'},
-  {key:'activos',label:'Activos'},
-  {key:'consumibles',label:'Consumibles'},
-  {key:'entradas',label:'Entradas'},
-  {key:'salidas',label:'Salidas / Ordenes'},
-  {key:'contabilidad',label:'Contabilidad'},
-  {key:'bitacora',label:'Bitacora'},
-  {key:'solicitudes',label:'Solicitudes (aprobar)'},
-  {key:'usuarios',label:'Usuarios (gestionar)'},
-];
-
-async function cargarRoles(){
-  const {data}=await db.from('roles').select('*').order('nombre');
-  rolesLista=data||[];
-}
 
 function renderRoles(){
   const cont=document.getElementById('rolesLista');
@@ -2048,12 +2223,11 @@ function renderRoles(){
 
 function abrirModalRol(nombre){
   const r=nombre?rolesLista.find(x=>x.nombre===nombre):null;
-  const esBase=['Gerente Administrativo','Gerente de Marketing','CTC'].includes(nombre);
   document.getElementById('rolesEditNombre').value=nombre||'';
   document.getElementById('modalRolesTitulo').textContent=r?'Editar rol: '+nombre:'Nuevo rol';
   document.getElementById('rolesNombre').value=r?.nombre||'';
-  document.getElementById('rolesNombre').disabled=!!r;
-  document.getElementById('btnEliminarRol').style.display=r&&!esBase?'':'none';
+  document.getElementById('rolesNombre').disabled=false;
+  document.getElementById('btnEliminarRol').style.display=r?'':'none';
   const p=r?.permisos||{};
   document.getElementById('rolesPermisos').innerHTML=MODULOS_APP.map(m=>`
     <label style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--surface2);border-radius:var(--radius);cursor:pointer">
@@ -2072,9 +2246,9 @@ async function guardarRol(){
   showLoading('Guardando rol...');
   try{
     if(editNombre){
-      await db.from('roles').update({permisos}).eq('nombre',editNombre);
+      await db.from('roles').update({nombre,permisos}).eq('nombre',editNombre);
       const r=rolesLista.find(x=>x.nombre===editNombre);
-      if(r)r.permisos=permisos;
+      if(r){r.nombre=nombre;r.permisos=permisos;}
     } else {
       const {data}=await db.from('roles').insert({nombre,permisos}).select().single();
       rolesLista.push(data);
@@ -2125,6 +2299,43 @@ function aplicarPermisosRol(rolNombre){
   });
 }
 
+// -- RECUPERACION DE CONTRASENA --
+function mostrarRecuperacion(){
+  document.getElementById('recuperacionPanel').style.display='';
+  document.getElementById('recuperacionEmail').value=document.getElementById('loginEmail').value||'';
+  document.getElementById('recuperacionMsg').style.display='none';
+}
+function ocultarRecuperacion(){
+  document.getElementById('recuperacionPanel').style.display='none';
+}
+async function enviarRecuperacion(){
+  const email=document.getElementById('recuperacionEmail').value.trim();
+  if(!email){toast('Ingresa tu email','error');return;}
+  showLoading('Enviando...');
+  try{
+    const {error}=await db.auth.resetPasswordForEmail(email,{
+      redirectTo:'https://greenfield-mkt.netlify.app'
+    });
+    if(error)throw error;
+    const msg=document.getElementById('recuperacionMsg');
+    msg.textContent='Email enviado. Revisa tu bandeja de entrada.';
+    msg.style.display='';
+  }catch(err){toast('Error: '+err.message,'error');}
+  finally{hideLoading();}
+}
+async function resetearPassword(email,nombre){
+  if(!confirm('Enviar email de recuperacion de contrasena a '+nombre+' ('+email+')?'))return;
+  showLoading('Enviando...');
+  try{
+    const {error}=await db.auth.resetPasswordForEmail(email,{
+      redirectTo:'https://greenfield-mkt.netlify.app'
+    });
+    if(error)throw error;
+    toast('Email de recuperacion enviado a '+nombre,'success');
+  }catch(err){toast('Error: '+err.message,'error');}
+  finally{hideLoading();}
+}
+
 // -- USUARIOS --
 let usuariosLista=[];
 async function cargarUsuariosLista(){
@@ -2142,7 +2353,10 @@ function renderUsuarios(){
     <td style="color:var(--text2)">${u.email}</td>
     <td><span class="badge ${ROLES[u.rol]||'bg-amber'}">${u.rol}</span></td>
     <td style="color:var(--text2);font-size:12px">${(u.created_at||'').substring(0,10)}</td>
-    <td><button class="btn btn-sm" onclick="abrirModalUsuario(${u.id})">Editar</button></td>
+    <td><div class="ra">
+        <button class="btn btn-sm" onclick="abrirModalUsuario(${u.id})">Editar</button>
+        <button class="btn btn-sm" onclick="resetearPassword('${u.email}','${u.nombre}')">🔑 Reset</button>
+      </div></td>
   </tr>`).join(''):'<tr><td colspan="5"><div class="empty">Sin usuarios</div></td></tr>';
 }
 function abrirModalUsuario(id){
@@ -2165,6 +2379,7 @@ async function guardarUsuario(){
   const editId=document.getElementById('usuarioEditId').value;
   if(!nombre){toast('El nombre es obligatorio','error');return;}
   if(!email){toast('El email es obligatorio','error');return;}
+  if(!email.endsWith('@greenfield.com.bo')){toast('El email debe tener el dominio @greenfield.com.bo','error');return;}
   if(!editId&&password.length<6){toast('La contrasena debe tener al menos 6 caracteres','error');return;}
   showLoading(editId?'Actualizando...':'Creando usuario...');
   try{
@@ -2493,6 +2708,44 @@ async function enviarSolicitudCtc(){
 // ── CONTABILIDAD ──────────────────────────────────────────────────────────────
 let contActiveTab=1;
 function setContTab(n){contActiveTab=n;[1,2].forEach(i=>{document.getElementById('contTab'+i).style.display=i===n?'':'none';const b=document.getElementById('ctab'+i);if(b)b.className='ctab'+(i===n?' active':'');})}
+function abrirAnularEntrada(entradaId){
+  const e=entradas.find(x=>x.id===entradaId);
+  if(!e){toast('Entrada no encontrada','error');return}
+  const conMov=[];
+  for(const l of (e.lineas||[])){
+    for(const aid of (l.activosCreados||[])){
+      const tS=salidas.some(s=>s.estado!=='cancelado'&&(s.lineas||[]).some(sl=>sl.activoId===aid));
+      if(tS){const a=gActivo(aid);conMov.push(a?a.code:'ID:'+aid);}
+    }
+  }
+  if(conMov.length>0){toast('No se puede anular: activos '+conMov.join(', ')+' tienen movimientos','error');return;}
+  document.getElementById('anularEntradaId').value=entradaId;
+  document.getElementById('anularEntradaInfo').innerHTML='<div style="font-weight:600;margin-bottom:4px">Entrada '+padId(e.id)+' - '+e.fecha+'</div><div>Proveedor: '+e.proveedor+' - Factura: '+e.factura+'</div>';
+  document.getElementById('anularMotivo').value='factura_incorrecta';
+  document.getElementById('anularDetalle').value='';
+  OM('modalAnularEntrada');
+}
+async function confirmarAnulacion(){
+  const entradaId=parseInt(document.getElementById('anularEntradaId').value);
+  const motivo=document.getElementById('anularMotivo').value;
+  const detalle=document.getElementById('anularDetalle').value.trim();
+  const e=entradas.find(x=>x.id===entradaId);if(!e)return;
+  showLoading('Anulando entrada...');
+  try{
+    for(const l of (e.lineas||[])){
+      for(const aid of (l.activosCreados||[])){
+        await sbUpdate('activos',aid,{estado_op:'error',baja_fecha:today(),baja_motivo:'Anulacion '+padId(entradaId)+': '+motivo});
+        const a=gActivo(aid);if(a)a.estadoOp='error';
+      }
+    }
+    const nota=(e.notas?e.notas+' | ':'')+'[ANULADA: '+motivo+(detalle?' - '+detalle:'')+' - '+today()+']';
+    await sbUpdate('entradas',entradaId,{notas:nota,estado:'anulado'});
+    e.estado='anulado';e.notas=nota;
+    toast('Entrada anulada correctamente','success');
+    CM('modalAnularEntrada');renderAll();
+  }catch(err){toast('Error: '+err.message,'error');}
+  finally{hideLoading();}
+}
 function poblarContItemSel(){
   const sel=document.getElementById('contItemSel');if(!sel)return;
   const cur=sel.value;
@@ -2711,4 +2964,35 @@ self.addEventListener('fetch',e=>{
 }
 </script>
 </body>
-</html>
+</html<div class="page" id="page-dashboard">
+      <div class="sh"><div class="sh-title" id="dashDate">Dashboard</div></div>
+
+      <!-- MÉTRICAS -->
+      <div id="dashMetrics" class="mg" style="margin-bottom:16px"></div>
+
+      <!-- ACTIVOS CON PROBLEMAS + STOCK BAJO -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div class="card">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">⚠ Activos con problemas</div>
+          <div id="dashActivosProblema"></div>
+        </div>
+        <div class="card">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">⚠ Stock bajo o agotado</div>
+          <div id="dashAlerts"></div>
+        </div>
+      </div>
+
+      <!-- GRÁFICO ANUAL -->
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+          <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px">Gasto anual en compras (<span id="gaMoneda1"></span>)</div>
+          <div style="display:flex;gap:16px;font-size:12px">
+            <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:3px;background:var(--accent);display:inline-block;border-radius:2px"></span>Activos</span>
+            <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:3px;background:var(--amber);display:inline-block;border-radius:2px"></span>Consumibles</span>
+          </div>
+        </div>
+        <canvas id="gastoLineChart" height="200"></canvas>
+      </div>
+    </div>
+
+    >
