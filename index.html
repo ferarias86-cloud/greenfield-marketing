@@ -258,7 +258,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
 .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading-msg{font-size:13px;color:var(--text2)}
-.offline-banner{background:var(--red-bg);color:var(--red-text);border-bottom:1px solid var(--red-border);padding:8px 24px;font-size:13px;display:none;text-align:center}
+.offline-banner{display:none;background:var(--red-bg);color:var(--red-text);border-bottom:1px solid var(--red-border);padding:8px 24px;font-size:13px;display:none;text-align:center}
 </style>
 </head>
 <body>
@@ -1220,8 +1220,12 @@ async function loadAll(){
     document.getElementById('offlineBanner').style.display='none';
   } catch(err){
     console.error('Error loading data:', err);
-    toast('Error cargando datos: '+err.message,'error');
-    document.getElementById('offlineBanner').style.display='block';
+    // Solo mostrar banner si es error de red, no errores JS
+    if(err.message&&(err.message.includes('fetch')||err.message.includes('network')||err.message.includes('Failed'))){
+      document.getElementById('offlineBanner').style.display='block';
+    } else {
+      toast('Error cargando datos: '+err.message,'error');
+    }
   } finally{hideLoading()}
 }
 
@@ -1269,6 +1273,7 @@ async function doLogin(){
     if(error)throw error;
     currentUser=email;
     document.getElementById('loginScreen').style.display='none';
+    document.getElementById('offlineBanner').style.display='none';
     await loadAll();
     const userRole=_usuariosCache[email]?.rol||'Usuario';
     const userName=_usuariosCache[email]?.nombre||email;
