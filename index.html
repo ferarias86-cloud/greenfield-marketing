@@ -1322,7 +1322,14 @@ function showPage(id,btn){
   btn.classList.add('active');
   if(id==='contabilidad')poblarContItemSel();
   if(id==='solicitudes')renderSolicitudes();
-  if(id==='usuarios'){Promise.all([cargarUsuariosLista(),cargarRoles()]).then(()=>{renderUsuarios();renderRoles();});}
+  if(id==='usuarios'){renderUsuarios();renderRoles();}
+  if(id==='entradas')renderEntradas();
+  if(id==='salidas')renderSalidas();
+  if(id==='activos')renderActivos();
+  if(id==='consumibles')renderConsumibles();
+  if(id==='tipos')renderTipos();
+  if(id==='bitacora')renderBitacora && renderBitacora();
+  if(id==='dashboard')renderDashboard();
 }
 function renderAll(){
   initNavVisibility();
@@ -2213,7 +2220,24 @@ function renderDashboard(){
 }
 
 
+async function cargarRoles(){
+  try{
+    const {data,error}=await db.from('roles').select('*').order('nombre');
+    if(error)throw error;
+    rolesLista=data||[];
+  }catch(e){console.warn('cargarRoles:',e);toast('Error cargando roles: '+e.message,'error');}
+}
 function renderRoles(){
+  if(!rolesLista||rolesLista.length===0){
+    db.from('roles').select('*').order('nombre').then(r=>{
+      rolesLista=r.data||[];
+      _renderRolesUI();
+    });
+    return;
+  }
+  _renderRolesUI();
+}
+function _renderRolesUI(){
   const cont=document.getElementById('rolesLista');
   if(!cont)return;
   if(!rolesLista.length){cont.innerHTML='<div class="empty">Sin roles definidos</div>';return;}
@@ -2357,6 +2381,17 @@ async function cargarUsuariosLista(){
   }catch(e){console.warn('cargarUsuariosLista:',e);}
 }
 function renderUsuarios(){
+  if(!usuariosLista||usuariosLista.length===0){
+    db.from('usuarios').select('*').order('nombre').then(r=>{
+      usuariosLista=r.data||[];
+      if(r.data) r.data.forEach(u=>{_usuariosCache[u.email]=u;});
+      _renderUsuariosUI();
+    });
+    return;
+  }
+  _renderUsuariosUI();
+}
+function _renderUsuariosUI(){
   const nav=document.getElementById('navUsuarios');
   if(nav)nav.style.display=esAdmin()?'':'none';
   const tbody=document.getElementById('tbodyUsuarios');
