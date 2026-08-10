@@ -370,6 +370,15 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       </div>
     </div>
 
+    <!-- DETALLE EVENTO -->
+    <div class="page" id="page-detalle-evento">
+      <div class="sh">
+        <button class="btn" onclick="showPage('eventos',document.getElementById('navEventos'))">← Volver a Eventos</button>
+        <button class="btn btn-primary" id="btnEditarEvento" onclick="editarEventoDetalle()">Editar evento</button>
+      </div>
+      <div id="detalleEventoContent"></div>
+    </div>
+
     <!-- TIPOS DE ÍTEM -->
     <div class="page" id="page-tipos">
       <div class="sh"><div class="sh-title">Tipos de ítem</div><button class="btn btn-primary" onclick="abrirModalTipo()">+ Nuevo tipo</button></div>
@@ -469,6 +478,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <th>Fecha inicio</th>
           <th>Fecha fin</th>
           <th>Lugar / Zona</th>
+          <th>Personas</th>
           <th>Estado</th>
           <th></th>
         </tr></thead><tbody id="tbodyEventos"></tbody></table></div>
@@ -719,6 +729,9 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div><label class="req">Lugar</label>
         <input type="text" id="evLugar" placeholder="Ej: Chane, Santa Cruz">
       </div>
+      <div><label>Cantidad de personas estimadas</label>
+        <input type="number" min="1" id="evPersonas" placeholder="50">
+      </div>
       <div><label>Zona</label>
         <select id="evZona">
           <option value="">Sin zona</option>
@@ -873,7 +886,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
         <!-- Campos hidden cuando selecciona evento existente -->
         <input type="hidden" id="ctcEventoId">
         <div class="full"><label class="req">Fecha en que necesitas el material</label><input type="date" id="ctcFechaEntrega"></div>
-        <div class="full"><label>Cantidad de personas estimadas</label><input type="number" min="1" id="ctcPersonas" placeholder="20"></div>
+        <input type="hidden" id="ctcPersonas">
         <input type="hidden" id="ctcHoraEntrega">
         <input type="hidden" id="ctcFechaDevolucion">
         <input type="hidden" id="ctcHoraDevolucion">
@@ -1493,6 +1506,7 @@ function showPage(id,btn){
     ]).then(()=>{renderUsuarios();renderRoles();});
   }
   if(id==='eventos')renderEventos();
+  if(id==='detalle-evento'){};
   if(id==='entradas')renderEntradas();
   if(id==='salidas')renderSalidas();
   if(id==='activos')renderActivos();
@@ -3050,6 +3064,12 @@ const EV_ESTADO_COLORS = {
   finalizado: 'bg-gray',
   cancelado: 'bg-red'
 };
+const EV_ESTADO_LABELS = {
+  planificado: 'Planificado',
+  en_curso: 'En curso',
+  finalizado: 'Finalizado',
+  cancelado: 'Cancelado'
+};
 
 function padEvId(n){ return 'E-' + String(n).padStart(4,'0'); }
 
@@ -3064,6 +3084,154 @@ async function cargarEventos(){
 function puedeCrearEventos(){
   const p = getPermisosRol(_currentUserRole);
   return p.crear_eventos === true || esAdmin();
+}
+
+let _eventoDetalleId = null;
+
+function editarEventoDetalle(){
+  if(_eventoDetalleId) abrirModalEvento(_eventoDetalleId);
+}
+
+async function verDetalleEvento(evId){
+  _eventoDetalleId = evId;
+  const ev = eventos_db.find(e=>e.id===evId);
+  if(!ev) return;
+  // Navigate to detalle page
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-detalle-evento').classList.add('active');
+  document.getElementById('navEventos').classList.add('active');
+  const cont = document.getElementById('detalleEventoContent');
+  cont.innerHTML = '<div class="empty">Cargando...</div>';
+
+  // Load solicitudes and salidas for this event
+  const [sqRes] = await Promise.all([
+    db.from('solicitudes').select('*').eq('tipo_evento', ev.tipo)
+  ]);
+  // Filter solicitudes by evento name (since solicitudes don't have evento_id yet)
+  const solsEvento = (sqRes.data||[]).filter(s=>s.nombre_evento===ev.nombre||s.lugar_evento===ev.lugar);
+  
+  // Get salidas linked to this event
+  const salidasEvento = salidas.filter(s=>
+    (s.nombre_evento===ev.nombre||s.lugarEvento===ev.lugar||s.lugar_evento===ev.lugar) &&
+    (s.tipo_evento===ev.tipo||s.tipoEvento===ev.tipo)
+  );
+
+  // Get activos from salidas
+  let activosEntregados = [];
+  let consumiblesEntregados = [];
+  for(const sal of salidasEvento){
+    for(const l of (sal.lineas||[])){
+      if(l.tipo==='activo'||l.tipoId){
+        const t=gTipo(l.tipoId||l.tipo_id);
+        const a=l.activoId?gActivo(l.activoId):null;
+        if(t?.tipo==='activo'||a){
+          activosEntregados.push({sal,l,t,a});
+        } else if(t?.tipo==='consumible'){
+          consumiblesEntregados.push({sal,l,t});
+        }
+      }
+    }
+  }
+
+  // Count metrics
+  const totalConsumiblesBs = consumiblesEntregados.reduce((s,{l,t})=>{
+    const costo=costoPromBsTipo?.(t?.id)||0;
+    return s+(costo*(l.cantidad||0));
+  },0);
+
+  const estadoLabel = EV_ESTADO_LABELS[ev.estado]||ev.estado||'—';
+  const estadoColor = EV_ESTADO_COLORS[ev.estado]||'bg-gray';
+
+  cont.innerHTML = `
+    <!-- Header info -->
+    <div class="card" style="margin-bottom:16px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+            <span class="code">${padEvId(ev.id)}</span>
+            <span class="badge ${estadoColor}">${estadoLabel}</span>
+            ${evBadge(ev.tipo)}
+          </div>
+          <div style="font-size:20px;font-weight:700">${ev.nombre}</div>
+          ${ev.obs?`<div style="font-size:13px;color:var(--text2);margin-top:4px">${ev.obs}</div>`:''}
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px">
+        <div><div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Responsable</div><div style="font-weight:500">${ev.responsable||'—'}</div></div>
+        <div><div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Fecha inicio</div><div style="font-weight:500">${ev.fecha_inicio||'—'}</div></div>
+        <div><div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Fecha fin</div><div style="font-weight:500">${ev.fecha_fin||'—'}</div></div>
+        <div><div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Lugar / Zona</div><div style="font-weight:500">${ev.lugar||'—'}${ev.zona?' · '+ev.zona:''}</div></div>
+        <div><div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Personas estimadas</div><div style="font-weight:500">${ev.personas||'—'}</div></div>
+        <div><div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Creado por</div><div style="font-weight:500">${ev.creado_por||'—'}</div></div>
+      </div>
+      <!-- Summary metrics -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding-top:16px;border-top:1px solid var(--border)">
+        <div style="background:var(--surface2);border-radius:var(--radius);padding:14px 16px">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Solicitudes</div>
+          <div style="font-size:22px;font-weight:700;color:var(--blue)">${solsEvento.length}</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:var(--radius);padding:14px 16px">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Activos entregados</div>
+          <div style="font-size:22px;font-weight:700;color:var(--accent)">${activosEntregados.length}</div>
+        </div>
+        <div style="background:var(--surface2);border-radius:var(--radius);padding:14px 16px">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Costo consumibles</div>
+          <div style="font-size:22px;font-weight:700;color:var(--accent)">${totalConsumiblesBs>0?'Bs. '+fmt(totalConsumiblesBs):'—'}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Solicitudes -->
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:14px">Solicitudes recibidas</div>
+      ${solsEvento.length?`<div class="tw"><table><thead><tr>
+        <th>Solicitud</th><th>CTC</th><th>Fecha</th><th>Estado</th>
+      </tr></thead><tbody>${solsEvento.map(s=>`<tr>
+        <td><span class="code">${padId(s.id)}</span></td>
+        <td>${s.ctc_nombre||s.ctc_email}</td>
+        <td style="color:var(--text2);font-size:12px">${s.created_at?.substring(0,10)||'—'}</td>
+        <td>${s.estado==='aprobada'?'<span class="badge bg-green">Aprobada</span>':s.estado==='rechazada'?'<span class="badge bg-red">Rechazada</span>':'<span class="badge bg-amber">Pendiente</span>'}</td>
+      </tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin solicitudes para este evento</div>'}
+    </div>
+
+    <!-- Activos entregados -->
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:14px">Activos entregados</div>
+      ${activosEntregados.length?`<div class="tw"><table><thead><tr>
+        <th>Código</th><th>Descripción</th><th>Entregado a</th><th>Fecha</th><th>Devolución</th><th></th>
+      </tr></thead><tbody>${activosEntregados.map(({sal,l,t,a})=>`<tr>
+        <td><span class="code">${a?.code||'—'}</span></td>
+        <td><strong>${t?.nombre||'—'}</strong></td>
+        <td style="font-size:12px">${sal.destinatario||'—'}</td>
+        <td style="color:var(--text2);font-size:12px">${sal.fecha||'—'}</td>
+        <td>${l.devuelto?'<span class="badge bg-green">Devuelto</span>':'<span class="badge bg-amber">Por devolver</span>'}</td>
+        <td><button class="btn btn-sm" onclick="verOrden(${sal.id})">Ver orden</button></td>
+      </tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin activos entregados</div>'}
+    </div>
+
+    <!-- Consumibles entregados -->
+    <div class="card">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:14px">Consumibles entregados</div>
+      ${consumiblesEntregados.length?`<div class="tw"><table><thead><tr>
+        <th>Ítem</th><th>Cantidad</th><th>Costo unit. (Bs.)</th><th>Total (Bs.)</th><th>Entregado a</th>
+      </tr></thead><tbody>${consumiblesEntregados.map(({sal,l,t})=>{
+        const cu=costoPromBsTipo?.(t?.id)||0;
+        return `<tr>
+          <td><strong>${t?.nombre||'—'}</strong></td>
+          <td>${fmt(l.cantidad||0)}</td>
+          <td style="color:var(--text2)">${cu?fmtD(cu):'—'}</td>
+          <td style="font-weight:600">${cu?fmtD(cu*(l.cantidad||0)):'—'}</td>
+          <td style="font-size:12px">${sal.destinatario||'—'}</td>
+        </tr>`;
+      }).join('')}</tbody>
+      <tfoot><tr style="background:var(--surface2)">
+        <td colspan="3" style="text-align:right;font-weight:700;padding:10px 12px">Total consumibles:</td>
+        <td style="font-weight:700;font-size:15px;color:var(--accent);padding:10px 12px">${totalConsumiblesBs>0?'Bs. '+fmt(totalConsumiblesBs):'—'}</td>
+        <td></td>
+      </tr></tfoot></table></div>`:'<div class="empty">Sin consumibles entregados</div>'}
+    </div>
+  `;
 }
 
 function renderEventos(){
@@ -3082,13 +3250,14 @@ function renderEventos(){
   });
   tbody.innerHTML = list.length ? list.map(e=>`<tr>
     <td><span class="code">${padEvId(e.id)}</span></td>
-    <td><strong>${e.nombre}</strong>${e.obs?`<div style="font-size:11px;color:var(--text2)">${e.obs}</div>`:''}</td>
+    <td><a href="#" onclick="verDetalleEvento(${e.id});return false;" style="font-weight:700;color:var(--accent);text-decoration:none">${e.nombre}</a>${e.obs?`<div style="font-size:11px;color:var(--text2)">${e.obs}</div>`:''}</td>
     <td>${evBadge(e.tipo)}</td>
     <td style="font-size:13px">${e.responsable||'—'}</td>
     <td style="color:var(--text2)">${e.fecha_inicio||'—'}</td>
     <td style="color:var(--text2)">${e.fecha_fin||'—'}</td>
     <td style="font-size:12px;color:var(--text2)">${e.lugar||'—'}${e.zona?` · ${e.zona}`:''}</td>
-    <td><span class="badge ${EV_ESTADO_COLORS[e.estado]||'bg-gray'}">${e.estado||'—'}</span></td>
+    <td style="color:var(--text2)">${e.personas||'—'}</td>
+    <td><span class="badge ${EV_ESTADO_COLORS[e.estado]||'bg-gray'}">${EV_ESTADO_LABELS[e.estado]||e.estado||'—'}</span></td>
     <td><div class="ra">
       ${puedeCrearEventos()?`<button class="btn btn-sm" onclick="abrirModalEvento(${e.id})">Editar</button>`:''}
     </div></td>
@@ -3109,6 +3278,7 @@ function abrirModalEvento(editId){
   document.getElementById('evZona').value = e?.zona||'';
   document.getElementById('evEstado').value = e?.estado||'planificado';
   document.getElementById('evObs').value = e?.obs||'';
+  const epEl=document.getElementById('evPersonas');if(epEl)epEl.value=e?.personas||'';
   // Show anuncio info only for new non-demo events
   const showAnuncio = !editId && document.getElementById('evTipo').value !== 'demostrativo';
   document.getElementById('evAnuncioInfo').style.display = showAnuncio ? '' : 'none';
@@ -3134,7 +3304,8 @@ async function guardarEvento(){
   if(!lugar){ toast('El lugar es obligatorio','error'); return; }
   showLoading(editId?'Actualizando evento...':'Creando evento...');
   try{
-    const data = {nombre,tipo,responsable,fecha_inicio:fechaInicio,fecha_fin:fechaFin||null,lugar,zona,estado,obs,creado_por:currentUser};
+    const personas=parseInt(document.getElementById('evPersonas')?.value)||null;
+    const data = {nombre,tipo,responsable,fecha_inicio:fechaInicio,fecha_fin:fechaFin||null,lugar,zona,estado,obs,personas,creado_por:currentUser};
     if(editId){
       await sbUpdate('eventos',parseInt(editId),data);
       const ev = eventos_db.find(x=>x.id===parseInt(editId));
