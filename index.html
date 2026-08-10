@@ -347,29 +347,65 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
 
     <!-- DASHBOARD -->
     <div class="page" id="page-dashboard">
-      <div class="sh"><div class="sh-title">Resumen general</div><div style="font-size:12px;color:var(--text2)" id="dashDate"></div></div>
-      <div id="dashAlerts"></div>
-      <div class="mg" id="dashMetrics"></div>
+      <div class="sh">
+        <div class="sh-title" id="dashDate">Dashboard</div>
+      </div>
 
-      <!-- ACTIVOS CON PROBLEMAS + STOCK BAJO -->
+      <!-- FILA 1: MÉTRICAS -->
+      <div id="dashMetrics" class="mg" style="margin-bottom:16px"></div>
+
+      <!-- FILA 2: EVENTOS PRÓXIMOS -->
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2)">📅 Eventos próximos</div>
+          <select id="dashEventosHorizonte" onchange="renderDashboard()" style="font-size:12px;padding:4px 8px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface2)">
+            <option value="7">Próximos 7 días</option>
+            <option value="30">Próximo mes</option>
+            <option value="90">Próximos 3 meses</option>
+            <option value="180" selected>Próximos 6 meses</option>
+          </select>
+        </div>
+        <div id="dashEventosProximos"></div>
+      </div>
+
+      <!-- FILA 3: SOLICITUDES PENDIENTES + ACTIVOS EN CAMPO -->
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
         <div class="card">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">Activos con problemas</div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">⏳ Solicitudes CTC pendientes</div>
+          <div id="dashSolicitudesPend"></div>
+        </div>
+        <div class="card">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">🏕 Activos en campo</div>
+          <div id="dashActivosEnCampo"></div>
+        </div>
+      </div>
+
+      <!-- FILA 4: ACTIVOS CON PROBLEMAS + STOCK BAJO -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div class="card">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">⚠ Activos con problemas</div>
           <div id="dashActivosProblema"></div>
         </div>
         <div class="card">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">Stock bajo o agotado</div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">⚠ Stock bajo o agotado</div>
           <div id="dashAlerts2"></div>
         </div>
       </div>
 
-      <!-- GRAFICO ANUAL -->
+      <!-- FILA 5: GRÁFICO ANUAL -->
       <div class="card" style="margin-bottom:16px">
-        <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px">Gasto anual en compras (<span id="gaMoneda1"></span>)</div>
-        <div id="gastoLineChart" style="font-size:13px;color:var(--text2)"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px">Gasto anual en compras (<span id="gaMoneda1"></span>)</div>
+          <div style="display:flex;gap:16px;font-size:12px">
+            <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;background:var(--accent);display:inline-block;border-radius:2px"></span>Activos</span>
+            <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;background:var(--amber);display:inline-block;border-radius:2px"></span>Consumibles</span>
+          </div>
+        </div>
+        <canvas id="gastoLineChart" height="180"></canvas>
       </div>
     </div>
 
+    
     <!-- DETALLE EVENTO -->
     <div class="page" id="page-detalle-evento">
       <div class="sh">
@@ -2328,67 +2364,122 @@ function renderGastoChart(cid,meses){
     <div style="min-width:90px;text-align:right;font-size:12px;font-weight:600">${MONEDA==='USD'?fmtUSD(vals[i]):fmtM(vals[i])}</div></div>`).join('');
 }
 function renderDashboard(){
-  // ── Cálculos base ────────────────────────────────────────────────────────
-  const totalActTipos = tipos.filter(t=>t.tipo==='activo').length;
-  const totalActUnits = activos.filter(a=>!['baja','error'].includes(a.estadoOp)).length;
-  const totalConsTipos = tipos.filter(t=>t.tipo==='consumible').length;
+  // ── Fecha ──────────────────────────────────────────────────────────────────
+  const ddEl = document.getElementById('dashDate');
+  if(ddEl) ddEl.textContent = new Date().toLocaleDateString('es-BO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
 
-  // Activos con problemas (no operativos)
+  // ── Métricas ───────────────────────────────────────────────────────────────
   const ESTADOS_PROB = ['dañado','mantenimiento','fuera','suspendido'];
-  const activosConProblema = activos.filter(a=>ESTADOS_PROB.includes(a.estadoOp));
-
-  // Órdenes pendientes de devolución (activos que salieron y no volvieron)
-  const pendDev = salidas.filter(s=>s.estado!=='cancelado').reduce((sum,s)=>{
-    return sum + (s.lineas||[]).filter(l=>l.tipo==='activo'&&!l.devuelto).length;
-  },0);
-
-  // Stock bajo
+  const totalActivos = activos.filter(a=>!['baja','error'].includes(a.estadoOp)).length;
+  const totalActTipos = tipos.filter(t=>t.tipo==='activo').length;
+  const totalConsTipos = tipos.filter(t=>t.tipo==='consumible').length;
+  const conProblemas = activos.filter(a=>ESTADOS_PROB.includes(a.estadoOp)).length;
+  const pendDev = salidas.filter(s=>s.estado!=='cancelado').reduce((sum,s)=>
+    sum+(s.lineas||[]).filter(l=>l.tipo==='activo'&&!l.devuelto).length,0);
+  const totalOrdenes = salidas.filter(s=>s.estado!=='cancelado').length;
   const stockBajoList = tipos.filter(t=>{
     if(t.tipo==='activo') return activosDisponibles(t.id).length<=(t.stockMin||0);
     return getStockConsumible(t.id)<=(t.stockMin||0)&&(t.stockMin||0)>0;
   });
 
-  // Gasto anual por mes
-  const totalOrdenes = salidas.filter(s=>s.estado!=='cancelado').length;
+  const mEl = document.getElementById('dashMetrics');
+  if(mEl) mEl.innerHTML = `
+    <div class="metric" style="border-left:3px solid var(--accent)"><div class="ml">Activos operativos</div><div class="mv mv-green">${totalActivos}</div></div>
+    <div class="metric" style="border-left:3px solid var(--accent)"><div class="ml">Tipos de activo</div><div class="mv">${totalActTipos}</div></div>
+    <div class="metric" style="border-left:3px solid var(--amber)"><div class="ml">Consumibles</div><div class="mv">${totalConsTipos} tipos</div></div>
+    <div class="metric" style="border-left:3px solid ${conProblemas>0?'var(--red)':'var(--accent)'}"><div class="ml">Con problemas</div><div class="mv ${conProblemas>0?'mv-red':'mv-green'}">${conProblemas}</div></div>
+    <div class="metric" style="border-left:3px solid ${pendDev>0?'var(--amber)':'var(--accent)'}"><div class="ml">Pend. devolución</div><div class="mv ${pendDev>0?'mv-amber':'mv-green'}">${pendDev}</div></div>
+    <div class="metric" style="border-left:3px solid var(--blue)"><div class="ml">Órdenes totales</div><div class="mv mv-blue">${totalOrdenes}</div></div>
+    <div class="metric" style="border-left:3px solid ${stockBajoList.length>0?'var(--red)':'var(--accent)'}"><div class="ml">Stock bajo</div><div class="mv ${stockBajoList.length>0?'mv-red':'mv-green'}">${stockBajoList.length}</div></div>`;
 
-  // ── Métricas principales ──────────────────────────────────────────────────
-  document.getElementById('dashMetrics').innerHTML = `
-    <div class="metric" style="border-left:3px solid var(--accent)">
-      <div class="ml">Activos operativos</div>
-      <div class="mv mv-green">${totalActUnits}</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--accent)">
-      <div class="ml">Tipos de activo</div>
-      <div class="mv">${totalActTipos}</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--amber)">
-      <div class="ml">Consumibles</div>
-      <div class="mv">${totalConsTipos} tipos</div>
-    </div>
-    <div class="metric" style="border-left:3px solid ${activosConProblema.length>0?'var(--red)':'var(--accent)'}">
-      <div class="ml">Con problemas</div>
-      <div class="mv ${activosConProblema.length>0?'mv-red':'mv-green'}">${activosConProblema.length}</div>
-    </div>
-    <div class="metric" style="border-left:3px solid ${pendDev>0?'var(--amber)':'var(--accent)'}">
-      <div class="ml">Pend. devolución</div>
-      <div class="mv ${pendDev>0?'mv-amber':'mv-green'}">${pendDev}</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--blue)">
-      <div class="ml">Órdenes totales</div>
-      <div class="mv mv-blue">${totalOrdenes}</div>
-    </div>
-    <div class="metric" style="border-left:3px solid var(--red)">
-      <div class="ml">Stock bajo</div>
-      <div class="mv ${stockBajoList.length>0?'mv-red':'mv-green'}">${stockBajoList.length}</div>
-    </div>`;
+  // ── Eventos próximos ───────────────────────────────────────────────────────
+  const horizonte = parseInt(document.getElementById('dashEventosHorizonte')?.value||180);
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const limite = new Date(hoy); limite.setDate(limite.getDate()+horizonte);
+  const evProx = (eventos_db||[]).filter(e=>{
+    if(['cancelado','finalizado'].includes(e.estado)) return false;
+    const fi = new Date(e.fecha_inicio);
+    return fi >= hoy && fi <= limite;
+  }).sort((a,b)=>new Date(a.fecha_inicio)-new Date(b.fecha_inicio));
 
-  // ── Activos con problemas ─────────────────────────────────────────────────
-  const probSection = document.getElementById('dashActivosProblema');
-  if(probSection){
-    const ESTLABEL = {dañado:'Dañado',mantenimiento:'Mantenimiento',fuera:'Fuera de servicio',suspendido:'Suspendido'};
-    const ESTCOLOR = {dañado:'bg-red',mantenimiento:'bg-amber',fuera:'bg-red',suspendido:'bg-amber'};
-    probSection.innerHTML = activosConProblema.length===0
-      ? '<div class="empty" style="padding:12px;color:var(--green-text)">✓ Todos los activos están operativos</div>'
+  const epEl = document.getElementById('dashEventosProximos');
+  if(epEl){
+    if(!evProx.length){
+      epEl.innerHTML='<div class="empty" style="color:var(--text2);padding:8px">Sin eventos en este período</div>';
+    } else {
+      epEl.innerHTML = evProx.map(e=>{
+        const dias = Math.ceil((new Date(e.fecha_inicio)-hoy)/(1000*60*60*24));
+        const diasLabel = dias===0?'Hoy':dias===1?'Mañana':`En ${dias} días`;
+        return `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+          <div style="min-width:80px;text-align:center;background:${dias<=7?'var(--red-bg)':dias<=30?'var(--amber-bg)':'var(--surface2)'};border-radius:var(--radius);padding:6px 8px">
+            <div style="font-size:10px;color:var(--text2)">${e.fecha_inicio}</div>
+            <div style="font-size:12px;font-weight:700;color:${dias<=7?'var(--red-text)':dias<=30?'var(--amber-text)':'var(--text)'}">${diasLabel}</div>
+          </div>
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:13px"><a href="#" onclick="verDetalleEvento(${e.id});return false;" style="color:var(--accent);text-decoration:none">${e.nombre}</a></div>
+            <div style="font-size:12px;color:var(--text2)">${e.lugar||''}${e.zona?' · '+e.zona:''}</div>
+          </div>
+          <div>${evBadge(e.tipo)}</div>
+          <div><span class="badge ${EV_ESTADO_COLORS[e.estado]||'bg-gray'}">${EV_ESTADO_LABELS[e.estado]||e.estado}</span></div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // ── Solicitudes CTC pendientes ─────────────────────────────────────────────
+  const solPend = (solicitudes_db||[]).filter(s=>s.estado==='pendiente')
+    .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  const spEl = document.getElementById('dashSolicitudesPend');
+  if(spEl){
+    if(!solPend.length){
+      spEl.innerHTML='<div style="color:var(--green-text);font-size:13px;padding:8px">✓ Sin solicitudes pendientes</div>';
+    } else {
+      spEl.innerHTML = solPend.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div>
+            <div style="font-weight:600;font-size:13px">${s.ctc_nombre||s.ctc_email}</div>
+            <div style="font-size:12px;color:var(--text2)">${s.nombre_evento||s.lugar_evento||'—'} · ${s.fecha_entrega||'—'}</div>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="showPage('solicitudes',document.getElementById('navSolicitudes'));abrirAprobarSol(${s.id})">Aprobar</button>
+        </div>
+      </div>`).join('');
+    }
+  }
+
+  // ── Activos en campo ───────────────────────────────────────────────────────
+  const enCampo = [];
+  salidas.filter(s=>s.estado!=='cancelado').forEach(sal=>{
+    (sal.lineas||[]).filter(l=>l.tipo==='activo'&&!l.devuelto).forEach(l=>{
+      const t=gTipo(l.tipoId||l.tipo_id);
+      const a=gActivo(l.activoId||l.activo_id);
+      if(a) enCampo.push({sal,l,t,a});
+    });
+  });
+  const ecEl = document.getElementById('dashActivosEnCampo');
+  if(ecEl){
+    if(!enCampo.length){
+      ecEl.innerHTML='<div style="color:var(--green-text);font-size:13px;padding:8px">✓ Sin activos en campo</div>';
+    } else {
+      ecEl.innerHTML = enCampo.slice(0,8).map(({sal,l,t,a})=>`
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:13px">${t?.nombre||'—'} <span class="code" style="font-size:11px">${a.code}</span></div>
+            <div style="font-size:12px;color:var(--text2)">${sal.destinatario||'—'} · ${sal.fecha||'—'}</div>
+          </div>
+          <button class="btn btn-sm" onclick="verOrden(${sal.id})">Ver</button>
+        </div>`).join('')
+      + (enCampo.length>8?`<div style="font-size:12px;color:var(--text2);padding:8px 0">+${enCampo.length-8} más en campo</div>`:'');
+    }
+  }
+
+  // ── Activos con problemas ──────────────────────────────────────────────────
+  const activosConProblema = activos.filter(a=>ESTADOS_PROB.includes(a.estadoOp));
+  const apEl = document.getElementById('dashActivosProblema');
+  if(apEl){
+    const ESTLABEL={dañado:'Dañado',mantenimiento:'Mantenimiento',fuera:'Fuera de servicio',suspendido:'Suspendido'};
+    const ESTCOLOR={dañado:'bg-red',mantenimiento:'bg-amber',fuera:'bg-red',suspendido:'bg-amber'};
+    apEl.innerHTML = activosConProblema.length===0
+      ? '<div style="color:var(--green-text);font-size:13px;padding:8px">✓ Todos los activos están operativos</div>'
       : activosConProblema.map(a=>{
           const t=gTipo(a.tipoId);
           return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
@@ -2403,38 +2494,32 @@ function renderDashboard(){
         }).join('');
   }
 
-  // ── Alertas de stock bajo ─────────────────────────────────────────────────
+  // ── Stock bajo ─────────────────────────────────────────────────────────────
   const alertEl = document.getElementById('dashAlerts2');
   if(alertEl){
-    alertEl.innerHTML = stockBajoList.map(t=>{
-      const stk = t.tipo==='activo'?activosDisponibles(t.id).length:getStockConsumible(t.id);
-      const badge = t.tipo==='activo'?'bg-blue':'bg-amber';
-      return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
-        ${t.foto?`<img src="${t.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
-        <div style="flex:1">
-          <div style="font-weight:600;font-size:13px">${t.nombre}</div>
-          <div style="font-size:11px;color:var(--text2)">Stock: <strong style="color:var(--red-text)">${fmt(stk)}</strong> / Mín: ${fmt(t.stockMin||0)} ${t.unidad}</div>
-        </div>
-        <span class="badge ${badge}">${t.tipo==='activo'?'Activo':'Consumible'}</span>
-      </div>`;
-    }).join('') || '<div class="empty" style="padding:12px;color:var(--green-text)">✓ Todos los stocks están sobre el mínimo</div>';
+    alertEl.innerHTML = stockBajoList.length
+      ? stockBajoList.map(t=>{
+          const stk=t.tipo==='activo'?activosDisponibles(t.id).length:getStockConsumible(t.id);
+          return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+            ${t.foto?`<img src="${t.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:13px">${t.nombre}</div>
+              <div style="font-size:11px;color:var(--text2)">Stock: <strong style="color:var(--red-text)">${fmt(stk)}</strong> / Mín: ${fmt(t.stockMin||0)} ${t.unidad}</div>
+            </div>
+            <span class="badge ${t.tipo==='activo'?'bg-blue':'bg-amber'}">${t.tipo==='activo'?'Activo':'Consumible'}</span>
+          </div>`;
+        }).join('')
+      : '<div style="color:var(--green-text);font-size:13px;padding:8px">✓ Todos los stocks sobre el mínimo</div>';
   }
 
-  // ── Gráfico de líneas anual ───────────────────────────────────────────────
-  const monLabel = MONEDA==='USD'?'USD':'Bs';
-  const gaM = document.getElementById('gaMoneda1');
-  if(gaM) gaM.textContent = monLabel;
+  // ── Gráfico anual ──────────────────────────────────────────────────────────
+  const monLabel=MONEDA==='USD'?'USD':'Bs';
+  const gaM=document.getElementById('gaMoneda1');
+  if(gaM)gaM.textContent=monLabel;
   setTimeout(()=>renderGastoChart(),50);
 }
 
 
-async function cargarRoles(){
-  try{
-    const {data,error}=await db.from('roles').select('*').order('nombre');
-    if(error)throw error;
-    rolesLista=data||[];
-  }catch(e){console.warn('cargarRoles:',e);toast('Error cargando roles: '+e.message,'error');}
-}
 function renderRoles(){
   if(!rolesLista||rolesLista.length===0){
     db.from('roles').select('*').order('nombre').then(r=>{
