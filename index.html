@@ -2370,7 +2370,20 @@ async function resetearPassword(email,nombre){
 }
 
 // -- USUARIOS --
+let rolesLista=[];
 let usuariosLista=[];
+const MODULOS_APP=[
+  {key:'dashboard',label:'Dashboard'},
+  {key:'tipos',label:'Tipos de item'},
+  {key:'activos',label:'Activos'},
+  {key:'consumibles',label:'Consumibles'},
+  {key:'entradas',label:'Entradas'},
+  {key:'salidas',label:'Salidas / Ordenes'},
+  {key:'contabilidad',label:'Inventario'},
+  {key:'bitacora',label:'Bitacora'},
+  {key:'solicitudes',label:'Solicitudes (aprobar)'},
+  {key:'usuarios',label:'Usuarios (gestionar)'},
+];
 async function cargarUsuariosLista(){
   try{
     const {data,error}=await db.from('usuarios').select('*').order('nombre');
