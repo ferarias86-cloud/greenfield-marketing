@@ -3304,8 +3304,9 @@ async function guardarEvento(){
   if(!lugar){ toast('El lugar es obligatorio','error'); return; }
   showLoading(editId?'Actualizando evento...':'Creando evento...');
   try{
-    const personas=parseInt(document.getElementById('evPersonas')?.value)||null;
-    const data = {nombre,tipo,responsable,fecha_inicio:fechaInicio,fecha_fin:fechaFin||null,lugar,zona,estado,obs,personas,creado_por:currentUser};
+    const personasVal=parseInt(document.getElementById('evPersonas')?.value)||null;
+    const data = {nombre,tipo,responsable,fecha_inicio:fechaInicio,fecha_fin:fechaFin||null,lugar,zona,estado,obs,creado_por:currentUser};
+    if(personasVal) data.personas=personasVal;
     if(editId){
       await sbUpdate('eventos',parseInt(editId),data);
       const ev = eventos_db.find(x=>x.id===parseInt(editId));
