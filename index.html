@@ -1294,8 +1294,12 @@ async function doLogin(){
       document.getElementById('appShell').style.display='flex';
       renderAll();
       aplicarPermisosRol(userRole);
+      // Activate dashboard by default
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
       document.getElementById('page-dashboard').classList.add('active');
-      document.querySelector('.nav-btn')?.classList.add('active');
+      const firstNav=document.querySelector('.nav-btn');
+      if(firstNav)firstNav.classList.add('active');
     }
   }catch(e){
     document.getElementById('loginError').textContent=e.message?.includes('Invalid')?'Email o contraseña incorrectos':'Error: '+e.message;
@@ -2991,8 +2995,12 @@ ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
       document.getElementById('appShell').style.display='flex';
       renderAll();
       aplicarPermisosRol(userRole);
+      // Activate dashboard by default
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
       document.getElementById('page-dashboard').classList.add('active');
-      document.querySelector('.nav-btn')?.classList.add('active');
+      const firstNav=document.querySelector('.nav-btn');
+      if(firstNav)firstNav.classList.add('active');
     }
       }
 })();
@@ -3012,31 +3020,14 @@ function installApp(){
 
 // ── SERVICE WORKER (PWA offline support) ─────────────────────────────────────
 if('serviceWorker' in navigator){
-  const swCode=`
-const CACHE_VER = 'gf-202608100121';
-self.addEventListener('install',e=>{
-  self.skipWaiting();
-  e.waitUntil(
-    caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE_VER).map(k=>caches.delete(k))))
-  );
-});
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{
-  if(e.request.url.includes('supabase.co')||e.request.url.includes('jsdelivr')){
-    return;
-  }
-  e.respondWith(
-    fetch(e.request).then(res=>{
-      const clone=res.clone();
-      caches.open(CACHE_VER).then(c=>c.put(e.request,clone));
-      return res;
-    }).catch(()=>caches.match(e.request))
-  );
-});`;
-  const blob=new Blob([swCode],{type:'application/javascript'});
-  const swUrl=URL.createObjectURL(blob);
-  navigator.serviceWorker.register(swUrl).catch(()=>{});
+  // Unregister all service workers to prevent cache issues
+  navigator.serviceWorker.getRegistrations().then(regs=>{
+    regs.forEach(r=>r.unregister());
+  });
+  // Clear all caches
+  caches.keys().then(keys=>keys.forEach(k=>caches.delete(k)));
 }
+
 </script>
 </body>
 </html<div class="page" id="page-dashboard">
