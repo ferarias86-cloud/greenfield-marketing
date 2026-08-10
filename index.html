@@ -348,7 +348,27 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div class="sh"><div class="sh-title">Resumen general</div><div style="font-size:12px;color:var(--text2)" id="dashDate"></div></div>
       <div id="dashAlerts"></div>
       <div class="mg" id="dashMetrics"></div>
-          <!-- TIPOS DE ÍTEM -->
+
+      <!-- ACTIVOS CON PROBLEMAS + STOCK BAJO -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div class="card">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">Activos con problemas</div>
+          <div id="dashActivosProblema"></div>
+        </div>
+        <div class="card">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:12px">Stock bajo o agotado</div>
+          <div id="dashAlerts2"></div>
+        </div>
+      </div>
+
+      <!-- GRAFICO ANUAL -->
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px">Gasto anual en compras (<span id="gaMoneda1"></span>)</div>
+        <div id="gastoLineChart" style="font-size:13px;color:var(--text2)"></div>
+      </div>
+    </div>
+
+    <!-- TIPOS DE ÍTEM -->
     <div class="page" id="page-tipos">
       <div class="sh"><div class="sh-title">Tipos de ítem</div><button class="btn btn-primary" onclick="abrirModalTipo()">+ Nuevo tipo</button></div>
       <div class="card">
@@ -399,6 +419,19 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <th>Costo</th>
           <th></th>
         </tr></thead><tbody id="tbodyActivos"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- CONSUMIBLES -->
+    <div class="page" id="page-consumibles">
+      <div class="sh"><div class="sh-title">Consumibles</div></div>
+      <div class="card">
+        <div class="fr">
+          <input type="text" id="filterConsumible" placeholder="Buscar..." oninput="renderConsumibles()">
+        </div>
+        <div class="tw"><table><thead><tr>
+          <th>Nombre</th><th>Unidad</th><th>Stock actual</th><th>Stock mín.</th><th>Estado</th><th>Valor inventario</th>
+        </tr></thead><tbody id="tbodyConsumibles"></tbody></table></div>
       </div>
     </div>
 
@@ -2202,7 +2235,7 @@ function renderDashboard(){
   }
 
   // ── Alertas de stock bajo ─────────────────────────────────────────────────
-  const alertEl = document.getElementById('dashAlerts');
+  const alertEl = document.getElementById('dashAlerts2');
   if(alertEl){
     alertEl.innerHTML = stockBajoList.map(t=>{
       const stk = t.tipo==='activo'?activosDisponibles(t.id).length:getStockConsumible(t.id);
