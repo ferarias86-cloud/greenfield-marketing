@@ -1328,7 +1328,12 @@ function showPage(id,btn){
   btn.classList.add('active');
   if(id==='contabilidad')poblarContItemSel();
   if(id==='solicitudes')renderSolicitudes();
-  if(id==='usuarios'){renderUsuarios();renderRoles();}
+  if(id==='usuarios'){
+    Promise.all([
+      db.from('usuarios').select('*').order('nombre').then(r=>{usuariosLista=r.data||[];if(r.data)r.data.forEach(u=>{_usuariosCache[u.email]=u;});}),
+      db.from('roles').select('*').order('nombre').then(r=>{rolesLista=r.data||[];})
+    ]).then(()=>{renderUsuarios();renderRoles();});
+  }
   if(id==='entradas')renderEntradas();
   if(id==='salidas')renderSalidas();
   if(id==='activos')renderActivos();
@@ -1339,6 +1344,11 @@ function showPage(id,btn){
 }
 function renderAll(){
   initNavVisibility();
+  // If no page is active, activate dashboard
+  if(!document.querySelector('.page.active')){
+    document.getElementById('page-dashboard')?.classList.add('active');
+    document.querySelector('.nav-btn')?.classList.add('active');
+  }
   renderDashboard();renderTipos();renderActivos();renderConsumibles();renderEntradas();renderSalidas();
   renderSolicitudes();updateSolBadge();renderUsuarios();renderRoles();
 }
@@ -2994,15 +3004,14 @@ ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
       ['contHasta','contSaldoFecha'].forEach(id=>{const el=document.getElementById(id);if(el&&!el.value)el.value=y+'-'+m+'-'+String(lastD).padStart(2,'0')});
       document.getElementById('appShell').style.display='flex';
       renderAll();
-      aplicarPermisosRol(userRole);
-      // Activate dashboard by default
+      aplicarPermisosRol(sessRole);
       document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
       document.getElementById('page-dashboard').classList.add('active');
-      const firstNav=document.querySelector('.nav-btn');
-      if(firstNav)firstNav.classList.add('active');
+      const firstNavS=document.querySelector('.nav-btn');
+      if(firstNavS)firstNavS.classList.add('active');
     }
-      }
+  }
 })();
 
 // ── PWA INSTALL PROMPT ────────────────────────────────────────────────────────
