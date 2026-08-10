@@ -344,7 +344,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
   <div class="content">
 
     <!-- DASHBOARD -->
-    <div class="page active" id="page-dashboard">
+    <div class="page" id="page-dashboard">
       <div class="sh"><div class="sh-title">Resumen general</div><div style="font-size:12px;color:var(--text2)" id="dashDate"></div></div>
       <div id="dashAlerts"></div>
       <div class="mg" id="dashMetrics"></div>
@@ -1294,6 +1294,8 @@ async function doLogin(){
       document.getElementById('appShell').style.display='flex';
       renderAll();
       aplicarPermisosRol(userRole);
+      document.getElementById('page-dashboard').classList.add('active');
+      document.querySelector('.nav-btn')?.classList.add('active');
     }
   }catch(e){
     document.getElementById('loginError').textContent=e.message?.includes('Invalid')?'Email o contraseña incorrectos':'Error: '+e.message;
@@ -2989,6 +2991,8 @@ ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
       document.getElementById('appShell').style.display='flex';
       renderAll();
       aplicarPermisosRol(userRole);
+      document.getElementById('page-dashboard').classList.add('active');
+      document.querySelector('.nav-btn')?.classList.add('active');
     }
       }
 })();
