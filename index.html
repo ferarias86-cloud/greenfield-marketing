@@ -832,16 +832,46 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div class="fg">
         <div class="full">
           <label class="req">Tipo de evento</label>
-          <select id="ctcTipoEvento">
+          <select id="ctcTipoEvento" onchange="onCtcTipoChange()">
             <option value="">Seleccionar...</option>
-            <option value="demostrativo">Demostrativo de campo</option>
-            <option value="transferencia">Transferencia de conocimiento (Nextfarming)</option>
+            <option value="demostrativo">Día de campo</option>
+            <option value="transferencia">Transferencia de conocimiento (NextFarming)</option>
             <option value="masivo">Evento masivo</option>
             <option value="corporativo">Corporativo propio</option>
           </select>
         </div>
-        <div><label>Nombre del evento / Cliente</label><input type="text" id="ctcNombreEvento" placeholder="Ej: Día de campo Hiroshi Chibana"></div>
-        <div><label class="req">Lugar del evento</label><input type="text" id="ctcLugar" placeholder="Ej: Finca Los Mangales - Montero"></div>
+        <!-- Selector de evento existente -->
+        <div class="full" id="ctcEventoSelectorDiv" style="display:none">
+          <label class="req">Seleccionar evento</label>
+          <select id="ctcEventoSel" onchange="onCtcEventoSel()">
+            <option value="">Seleccionar evento...</option>
+          </select>
+        </div>
+        <!-- Boton crear nuevo dia de campo -->
+        <div class="full" id="ctcNuevoDemoDiv" style="display:none">
+          <button class="btn" style="width:100%;border-style:dashed" onclick="ctcCrearNuevoDemo()">+ Crear nuevo día de campo</button>
+        </div>
+        <!-- Campos cuando crea nuevo dia de campo -->
+        <div id="ctcNuevoDemoFields" style="display:none;grid-column:1/-1;display:none">
+          <div class="fg">
+            <div><label class="req">Nombre del día de campo</label><input type="text" id="ctcNombreEvento" placeholder="Ej: Día de campo Hiroshi Chibana"></div>
+            <div><label class="req">Lugar</label><input type="text" id="ctcLugar" placeholder="Ej: Finca Los Mangales - Montero"></div>
+            <div><label>Zona</label>
+              <select id="ctcZona">
+                <option value="">Sin zona</option>
+                <option value="Norte">Norte</option>
+                <option value="Sur">Sur</option>
+                <option value="Este">Este</option>
+                <option value="Oeste">Oeste</option>
+                <option value="Centro">Centro</option>
+                <option value="Integrado Norte">Integrado Norte</option>
+                <option value="Integrado Sur">Integrado Sur</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <!-- Campos hidden cuando selecciona evento existente -->
+        <input type="hidden" id="ctcEventoId">
         <div><label>Cantidad de personas estimadas</label><input type="number" min="1" id="ctcPersonas" placeholder="20"></div>
         <div><label class="req">Fecha de entrega del material</label><input type="date" id="ctcFechaEntrega"></div>
         <div><label>Hora de entrega</label><input type="time" id="ctcHoraEntrega"></div>
@@ -2857,6 +2887,55 @@ function renderMisSolicitudes(){
   }).join('');
 }
 
+function onCtcTipoChange(){
+  const tipo = document.getElementById('ctcTipoEvento').value;
+  const selectorDiv = document.getElementById('ctcEventoSelectorDiv');
+  const nuevoDiv = document.getElementById('ctcNuevoDemoDiv');
+  const nuevoCampos = document.getElementById('ctcNuevoDemoFields');
+  // Reset
+  if(selectorDiv) selectorDiv.style.display = 'none';
+  if(nuevoDiv) nuevoDiv.style.display = 'none';
+  if(nuevoCampos) nuevoCampos.style.display = 'none';
+  document.getElementById('ctcEventoId').value = '';
+  document.getElementById('ctcNombreEvento').value = '';
+  document.getElementById('ctcLugar').value = '';
+  if(!tipo) return;
+  // Load events of this type
+  const evList = eventos_db.filter(e => e.tipo === tipo && e.estado !== 'cancelado' && e.estado !== 'finalizado');
+  const sel = document.getElementById('ctcEventoSel');
+  sel.innerHTML = '<option value="">Seleccionar evento...</option>' +
+    evList.map(e => `<option value="${e.id}">${e.nombre} — ${e.lugar||''} (${e.fecha_inicio||''})</option>`).join('');
+  if(selectorDiv) selectorDiv.style.display = '';
+  // Show create button only for demostrativo
+  if(tipo === 'demostrativo' && nuevoDiv) nuevoDiv.style.display = '';
+}
+
+function onCtcEventoSel(){
+  const sel = document.getElementById('ctcEventoSel');
+  const evId = parseInt(sel.value);
+  const ev = eventos_db.find(e => e.id === evId);
+  const nuevoCampos = document.getElementById('ctcNuevoDemoFields');
+  if(nuevoCampos) nuevoCampos.style.display = 'none';
+  if(ev){
+    document.getElementById('ctcEventoId').value = ev.id;
+    document.getElementById('ctcNombreEvento').value = ev.nombre;
+    document.getElementById('ctcLugar').value = ev.lugar||'';
+  } else {
+    document.getElementById('ctcEventoId').value = '';
+    document.getElementById('ctcNombreEvento').value = '';
+    document.getElementById('ctcLugar').value = '';
+  }
+}
+
+function ctcCrearNuevoDemo(){
+  const nuevoCampos = document.getElementById('ctcNuevoDemoFields');
+  if(nuevoCampos){ nuevoCampos.style.display = ''; }
+  document.getElementById('ctcEventoSel').value = '';
+  document.getElementById('ctcEventoId').value = '';
+  document.getElementById('ctcNombreEvento').value = '';
+  document.getElementById('ctcLugar').value = '';
+}
+
 function addCtcLinea(){
   ctcLineas.push({tipoId:'',cantidad:1,detalle:''});renderCtcLineas();
 }
@@ -2890,16 +2969,35 @@ function renderCtcLineas(){
 
 async function enviarSolicitudCtc(){
   const tipoEv=document.getElementById('ctcTipoEvento').value;
-  const nombreEv=document.getElementById('ctcNombreEvento').value.trim();
-  const lugar=document.getElementById('ctcLugar').value.trim();
+  let nombreEv=document.getElementById('ctcNombreEvento').value.trim();
+  let lugar=document.getElementById('ctcLugar').value.trim();
+  const evId=document.getElementById('ctcEventoId')?.value;
   const fechaEnt=document.getElementById('ctcFechaEntrega').value;
+  // If creating new demo event, save it first
+  if(tipoEv==='demostrativo' && !evId && nombreEv && lugar){
+    try{
+      const zona=document.getElementById('ctcZona')?.value||'';
+      const nuevoEv=await sbInsert('eventos',{nombre:nombreEv,tipo:'demostrativo',
+        responsable:_usuariosCache[currentUser]?.nombre||currentUser,
+        fecha_inicio:fechaEnt,lugar,zona,estado:'planificado',creado_por:currentUser});
+      eventos_db.unshift(nuevoEv);
+    }catch(e){console.warn('evento create:',e);}
+  } else if(evId){
+    const ev=eventos_db.find(x=>x.id===parseInt(evId));
+    if(ev){nombreEv=ev.nombre;lugar=ev.lugar||'';}
+  }
   const horaEnt=document.getElementById('ctcHoraEntrega').value;
   const fechaDev=document.getElementById('ctcFechaDevolucion').value;
   const horaDev=document.getElementById('ctcHoraDevolucion').value;
   const personas=document.getElementById('ctcPersonas').value;
   const obs=document.getElementById('ctcObs').value.trim();
   if(!tipoEv){toast('Selecciona el tipo de evento','error');return;}
-  if(!lugar){toast('El lugar del evento es obligatorio','error');return;}
+  const evSelVal=document.getElementById('ctcEventoSel')?.value;
+  const evIdVal=document.getElementById('ctcEventoId')?.value;
+  const nuevoCamposVisible=document.getElementById('ctcNuevoDemoFields')?.style.display!=='none';
+  if(!evIdVal&&!nuevoCamposVisible&&evSelVal===''){toast('Selecciona un evento de la lista','error');return;}
+  if(nuevoCamposVisible&&!nombreEv){toast('Escribe el nombre del día de campo','error');return;}
+  if(nuevoCamposVisible&&!lugar){toast('Escribe el lugar del evento','error');return;}
   if(!fechaEnt){toast('La fecha de entrega es obligatoria','error');return;}
   if(ctcLineas.length===0||ctcLineas.every(l=>!l.tipoId)){toast('Agrega al menos un ítem','error');return;}
   const lineasValidas=ctcLineas.filter(l=>l.tipoId);
