@@ -1006,8 +1006,12 @@ let _currentUserRole='';
 let _usuariosCache={};
 async function cargarUsuarios(){
   try{
-    const {data}=await db.from('usuarios').select('*');
-    if(data)data.forEach(u=>{_usuariosCache[u.email]=u;});
+    const {data,error}=await db.from('usuarios').select('*').order('nombre');
+    if(error)throw error;
+    if(data){
+      data.forEach(u=>{_usuariosCache[u.email]=u;});
+      usuariosLista=data;
+    }
   }catch(e){console.warn('cargarUsuarios:',e);}
 }
 function esAdmin(){return _currentUserRole==='Gerente Administrativo'||_currentUserRole==='admin';}
@@ -2344,8 +2348,13 @@ async function resetearPassword(email,nombre){
 // -- USUARIOS --
 let usuariosLista=[];
 async function cargarUsuariosLista(){
-  const {data}=await db.from('usuarios').select('*').order('nombre');
-  usuariosLista=data||[];
+  try{
+    const {data,error}=await db.from('usuarios').select('*').order('nombre');
+    if(error)throw error;
+    usuariosLista=data||[];
+    // Sync to cache
+    usuariosLista.forEach(u=>{_usuariosCache[u.email]=u;});
+  }catch(e){console.warn('cargarUsuariosLista:',e);}
 }
 function renderUsuarios(){
   const nav=document.getElementById('navUsuarios');
