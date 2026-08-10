@@ -2166,7 +2166,7 @@ async function guardarIncidente(){
   const newEstadoOp=['baja','error','suspendido'].includes(tipo)?tipo:(tipo!=='incidente'&&tipo!=='accesorio'?document.getElementById('incEstado').value:null);
   showLoading('Guardando...');
   try{
-    const incData={activo_id:activoId,tipo,fecha,desc,resp:document.getElementById('incResp').value.trim(),
+    const incData={activo_id:activoId,tipo,fecha,descripcion:desc,resp:document.getElementById('incResp').value.trim(),
       condicion:tipo==='incidente'?document.getElementById('incCondicion').value:null,
       estado_op:newEstadoOp,
       costo_bs:parseFloat(document.getElementById('incCostoBs').value)||0,
@@ -2398,7 +2398,7 @@ function renderDashboard(){
               <div style="font-size:11px;color:var(--text2)">${a.code}</div>
             </div>
             <span class="badge ${ESTCOLOR[a.estadoOp]||'bg-amber'}">${ESTLABEL[a.estadoOp]||a.estadoOp}</span>
-            <button class="btn btn-sm" onclick="showPage('bitacora',document.querySelector('[onclick*=bitacora]'));verBitacora(${a.id})">Ver</button>
+            <button class="btn btn-sm" onclick="irBitacoraActivo(${a.id})">Ver</button>
           </div>`;
         }).join('');
   }
@@ -2879,6 +2879,19 @@ function renderCtcView(){
   renderMisSolicitudes();
 }
 
+function irBitacoraActivo(activoId){
+  // Navigate to bitacora tab and show that activo
+  const navBit = Array.from(document.querySelectorAll('.nav-btn')).find(b=>b.textContent.includes('Bitácora')||b.textContent.includes('Bitacora'));
+  if(navBit){
+    showPage('bitacora', navBit);
+    navBit.classList.add('active');
+  }
+  // Set filter to this activo
+  setTimeout(()=>{
+    const sel = document.getElementById('bitActivoSel');
+    if(sel){ sel.value = activoId; sel.dispatchEvent(new Event('change')); }
+  }, 300);
+}
 function renderMisSolicitudes(){
   const mis=solicitudes_db.filter(s=>s.ctc_email===currentUser)
     .sort((a,b)=>b.id-a.id);
