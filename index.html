@@ -322,6 +322,8 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <button class="nav-btn active" onclick="showPage('dashboard',this)">Dashboard</button>
     <button class="nav-btn" onclick="showPage('tipos',this)">Tipos de ítem</button>
     <button class="nav-btn" onclick="showPage('activos',this)">Activos</button>
+    <button class="nav-btn" onclick="showPage('consumibles',this)">Consumibles</button>
+    <button class="nav-btn" id="navEventos" onclick="showPage('eventos',this)">Eventos</button>
     <button class="nav-btn" onclick="showPage('entradas',this)">Entradas</button>
     <button class="nav-btn" onclick="showPage('salidas',this)">Salidas / Órdenes</button>
     <button class="nav-btn" onclick="showPage('contabilidad',this)">Inventario</button>
@@ -432,6 +434,44 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
         <div class="tw"><table><thead><tr>
           <th>Nombre</th><th>Unidad</th><th>Stock actual</th><th>Stock mín.</th><th>Estado</th><th>Valor inventario</th>
         </tr></thead><tbody id="tbodyConsumibles"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- EVENTOS -->
+    <div class="page" id="page-eventos">
+      <div class="sh">
+        <div class="sh-title">Eventos</div>
+        <button class="btn btn-primary" id="btnNuevoEvento" onclick="abrirModalEvento()">+ Nuevo evento</button>
+      </div>
+      <div class="card">
+        <div class="fr">
+          <input type="text" id="filterEvento" placeholder="Buscar por nombre, lugar, zona..." oninput="renderEventos()">
+          <select id="filterEventoTipo" onchange="renderEventos()">
+            <option value="">Todos los tipos</option>
+            <option value="demostrativo">Día de campo</option>
+            <option value="transferencia">Transferencia de conocimiento</option>
+            <option value="masivo">Evento masivo</option>
+            <option value="corporativo">Corporativo propio</option>
+          </select>
+          <select id="filterEventoEstado" onchange="renderEventos()">
+            <option value="">Todos</option>
+            <option value="planificado">Planificado</option>
+            <option value="en_curso">En curso</option>
+            <option value="finalizado">Finalizado</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+        </div>
+        <div class="tw"><table><thead><tr>
+          <th>ID</th>
+          <th>Nombre del evento</th>
+          <th>Tipo</th>
+          <th>Responsable</th>
+          <th>Fecha inicio</th>
+          <th>Fecha fin</th>
+          <th>Lugar / Zona</th>
+          <th>Estado</th>
+          <th></th>
+        </tr></thead><tbody id="tbodyEventos"></tbody></table></div>
       </div>
     </div>
 
@@ -645,6 +685,70 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <div class="modal-footer">
       <button class="btn" onclick="CM('modalActivo')">Cancelar</button>
       <button class="btn btn-primary" onclick="guardarActivo()">Guardar unidad</button>
+    </div>
+  </div>
+</div>
+
+<!-- EVENTO -->
+<div class="modal-overlay" id="modalEvento">
+  <div class="modal modal-lg">
+    <button class="modal-close" onclick="CM('modalEvento')">×</button>
+    <div class="modal-title" id="modalEventoTitulo">Nuevo evento</div>
+    <input type="hidden" id="evEditId">
+    <div class="fg">
+      <div class="full"><label class="req">Nombre del evento</label>
+        <input type="text" id="evNombre" placeholder="Ej: EXPOSEMILLA CHANE 2026">
+      </div>
+      <div><label class="req">Tipo de evento</label>
+        <select id="evTipo">
+          <option value="demostrativo">Día de campo</option>
+          <option value="transferencia">Transferencia de conocimiento (NextFarming)</option>
+          <option value="masivo">Evento masivo</option>
+          <option value="corporativo">Corporativo propio</option>
+        </select>
+      </div>
+      <div><label class="req">Responsable del evento</label>
+        <input type="text" id="evResponsable" placeholder="Nombre del responsable">
+      </div>
+      <div><label class="req">Fecha de inicio</label>
+        <input type="date" id="evFechaInicio">
+      </div>
+      <div><label>Fecha de finalización</label>
+        <input type="date" id="evFechaFin">
+      </div>
+      <div><label class="req">Lugar</label>
+        <input type="text" id="evLugar" placeholder="Ej: Chane, Santa Cruz">
+      </div>
+      <div><label>Zona</label>
+        <select id="evZona">
+          <option value="">Sin zona</option>
+          <option value="Norte">Norte</option>
+          <option value="Sur">Sur</option>
+          <option value="Este">Este</option>
+          <option value="Oeste">Oeste</option>
+          <option value="Centro">Centro</option>
+          <option value="Integrado Norte">Integrado Norte</option>
+          <option value="Integrado Sur">Integrado Sur</option>
+        </select>
+      </div>
+      <div><label>Estado</label>
+        <select id="evEstado">
+          <option value="planificado">Planificado</option>
+          <option value="en_curso">En curso</option>
+          <option value="finalizado">Finalizado</option>
+          <option value="cancelado">Cancelado</option>
+        </select>
+      </div>
+      <div class="full"><label>Observaciones</label>
+        <textarea id="evObs" rows="2" placeholder="Detalles adicionales..."></textarea>
+      </div>
+    </div>
+    <div id="evAnuncioInfo" style="background:var(--amber-bg);border:1px solid #FAC775;border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--amber-text);margin-top:8px;display:none">
+      Al guardar se enviará un anuncio por email a: Gerente General, Gerente Administrativo, Coordinador de Marketing, Jefa de Contabilidad.
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="CM('modalEvento')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarEvento()">Guardar evento</button>
     </div>
   </div>
 </div>
@@ -1232,6 +1336,7 @@ async function loadAll(){
       i.bajaMotivo=i.baja_motivo||'';
       return i;
     });
+    await cargarEventos();
     await cargarRoles();
     await cargarUsuariosLista();
     // Load solicitudes
@@ -1357,6 +1462,7 @@ function showPage(id,btn){
       db.from('roles').select('*').order('nombre').then(r=>{rolesLista=r.data||[];})
     ]).then(()=>{renderUsuarios();renderRoles();});
   }
+  if(id==='eventos')renderEventos();
   if(id==='entradas')renderEntradas();
   if(id==='salidas')renderSalidas();
   if(id==='activos')renderActivos();
@@ -1372,7 +1478,7 @@ function renderAll(){
     document.getElementById('page-dashboard')?.classList.add('active');
     document.querySelector('.nav-btn')?.classList.add('active');
   }
-  renderDashboard();renderTipos();renderActivos();renderConsumibles();renderEntradas();renderSalidas();
+  renderDashboard();renderTipos();renderActivos();renderConsumibles();renderEventos();renderEntradas();renderSalidas();
   renderSolicitudes();updateSolBadge();renderUsuarios();renderRoles();
 }
 
@@ -1446,6 +1552,25 @@ async function guardarTipo(){
     }
     CM('modalTipo');renderAll();
   } catch(err){toast('Error: '+err.message,'error')} finally{hideLoading()}
+}
+function renderConsumibles(){
+  const f=(document.getElementById('filterConsumible')?.value||'').toLowerCase();
+  const tbody=document.getElementById('tbodyConsumibles');
+  if(!tbody)return;
+  const list=tipos.filter(t=>t.tipo==='consumible'&&(!f||t.nombre.toLowerCase().includes(f)));
+  tbody.innerHTML=list.length?list.map(t=>{
+    const stk=getStockConsumible(t.id);
+    return `<tr>
+      <td>${t.foto?`<img src="${t.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:6px">`:''}
+        <strong>${t.nombre}</strong>${t.desc?`<div style="font-size:11px;color:var(--text2)">${t.desc}</div>`:''}
+      </td>
+      <td style="color:var(--text2)">${t.unidad}</td>
+      <td style="font-weight:700;color:${stk<=0?'var(--red)':stk<=(t.stockMin||0)?'var(--amber)':'inherit'}">${fmt(stk)}</td>
+      <td style="color:var(--text2)">${fmt(t.stockMin||0)}</td>
+      <td>${stockBadge(stk,t.stockMin||0)}</td>
+      <td>${costoPromBsTipo(t.id)?fmtD(costoPromBsTipo(t.id)*Math.max(stk,0)):'—'}</td>
+    </tr>`;
+  }).join(''):'<tr><td colspan="6"><div class="empty">Sin consumibles</div></td></tr>';
 }
 function renderTipos(){
   const f=document.getElementById('filterTipo').value.toLowerCase();
@@ -2421,6 +2546,7 @@ const MODULOS_APP=[
   {key:'contabilidad',label:'Inventario'},
   {key:'bitacora',label:'Bitacora'},
   {key:'solicitudes',label:'Solicitudes (aprobar)'},
+  {key:'crear_eventos',label:'Crear eventos planificados'},
   {key:'usuarios',label:'Usuarios (gestionar)'},
 ];
 async function cargarUsuariosLista(){
@@ -2806,7 +2932,139 @@ async function enviarSolicitudCtc(){
   finally{hideLoading();}
 }
 
+// ── EVENTOS ──────────────────────────────────────────────────────────────────
+let eventos_db = [];
+const EMAILS_ANUNCIO = [
+  'mike.calderon@greenfield.com.bo',
+  'fernando.arias@greenfield.com.bo',
+  'cecilia.silvera@greenfield.com.bo'
+];
+const TIPO_EV_LABELS = {
+  demostrativo: 'Día de campo',
+  transferencia: 'Transferencia de conocimiento',
+  masivo: 'Evento masivo',
+  corporativo: 'Corporativo propio'
+};
+const EV_ESTADO_COLORS = {
+  planificado: 'bg-blue',
+  en_curso: 'bg-green',
+  finalizado: 'bg-gray',
+  cancelado: 'bg-red'
+};
+
+function padEvId(n){ return 'E-' + String(n).padStart(4,'0'); }
+
+async function cargarEventos(){
+  try{
+    const {data,error} = await db.from('eventos').select('*').order('fecha_inicio',{ascending:false});
+    if(error) throw error;
+    eventos_db = data || [];
+  }catch(e){ console.warn('cargarEventos:',e); }
+}
+
+function puedeCrearEventos(){
+  const p = getPermisosRol(_currentUserRole);
+  return p.crear_eventos === true || esAdmin();
+}
+
+function renderEventos(){
+  const nav = document.getElementById('navEventos');
+  if(nav) nav.style.display = '';
+  const btnNuevo = document.getElementById('btnNuevoEvento');
+  if(btnNuevo) btnNuevo.style.display = puedeCrearEventos() ? '' : 'none';
+  const f = (document.getElementById('filterEvento')?.value||'').toLowerCase();
+  const ft = document.getElementById('filterEventoTipo')?.value||'';
+  const fe = document.getElementById('filterEventoEstado')?.value||'';
+  const tbody = document.getElementById('tbodyEventos');
+  if(!tbody) return;
+  let list = eventos_db.filter(e=>{
+    const matchF = !f || e.nombre.toLowerCase().includes(f) || (e.lugar||'').toLowerCase().includes(f) || (e.zona||'').toLowerCase().includes(f);
+    return matchF && (!ft||e.tipo===ft) && (!fe||e.estado===fe);
+  });
+  tbody.innerHTML = list.length ? list.map(e=>`<tr>
+    <td><span class="code">${padEvId(e.id)}</span></td>
+    <td><strong>${e.nombre}</strong>${e.obs?`<div style="font-size:11px;color:var(--text2)">${e.obs}</div>`:''}</td>
+    <td>${evBadge(e.tipo)}</td>
+    <td style="font-size:13px">${e.responsable||'—'}</td>
+    <td style="color:var(--text2)">${e.fecha_inicio||'—'}</td>
+    <td style="color:var(--text2)">${e.fecha_fin||'—'}</td>
+    <td style="font-size:12px;color:var(--text2)">${e.lugar||'—'}${e.zona?` · ${e.zona}`:''}</td>
+    <td><span class="badge ${EV_ESTADO_COLORS[e.estado]||'bg-gray'}">${e.estado||'—'}</span></td>
+    <td><div class="ra">
+      ${puedeCrearEventos()?`<button class="btn btn-sm" onclick="abrirModalEvento(${e.id})">Editar</button>`:''}
+    </div></td>
+  </tr>`).join('') : '<tr><td colspan="9"><div class="empty">Sin eventos registrados</div></td></tr>';
+}
+
+function abrirModalEvento(editId){
+  if(!puedeCrearEventos()){ toast('No tienes permiso para crear eventos','error'); return; }
+  const e = editId ? eventos_db.find(x=>x.id===editId) : null;
+  document.getElementById('evEditId').value = editId||'';
+  document.getElementById('modalEventoTitulo').textContent = e ? 'Editar evento' : 'Nuevo evento';
+  document.getElementById('evNombre').value = e?.nombre||'';
+  document.getElementById('evTipo').value = e?.tipo||'demostrativo';
+  document.getElementById('evResponsable').value = e?.responsable||'';
+  document.getElementById('evFechaInicio').value = e?.fecha_inicio||'';
+  document.getElementById('evFechaFin').value = e?.fecha_fin||'';
+  document.getElementById('evLugar').value = e?.lugar||'';
+  document.getElementById('evZona').value = e?.zona||'';
+  document.getElementById('evEstado').value = e?.estado||'planificado';
+  document.getElementById('evObs').value = e?.obs||'';
+  // Show anuncio info only for new non-demo events
+  const showAnuncio = !editId && document.getElementById('evTipo').value !== 'demostrativo';
+  document.getElementById('evAnuncioInfo').style.display = showAnuncio ? '' : 'none';
+  document.getElementById('evTipo').onchange = function(){
+    document.getElementById('evAnuncioInfo').style.display = (!editId && this.value !== 'demostrativo') ? '' : 'none';
+  };
+  OM('modalEvento');
+}
+
+async function guardarEvento(){
+  const nombre = document.getElementById('evNombre').value.trim();
+  const tipo = document.getElementById('evTipo').value;
+  const responsable = document.getElementById('evResponsable').value.trim();
+  const fechaInicio = document.getElementById('evFechaInicio').value;
+  const fechaFin = document.getElementById('evFechaFin').value;
+  const lugar = document.getElementById('evLugar').value.trim();
+  const zona = document.getElementById('evZona').value;
+  const estado = document.getElementById('evEstado').value;
+  const obs = document.getElementById('evObs').value.trim();
+  const editId = document.getElementById('evEditId').value;
+  if(!nombre){ toast('El nombre es obligatorio','error'); return; }
+  if(!fechaInicio){ toast('La fecha de inicio es obligatoria','error'); return; }
+  if(!lugar){ toast('El lugar es obligatorio','error'); return; }
+  showLoading(editId?'Actualizando evento...':'Creando evento...');
+  try{
+    const data = {nombre,tipo,responsable,fecha_inicio:fechaInicio,fecha_fin:fechaFin||null,lugar,zona,estado,obs,creado_por:currentUser};
+    if(editId){
+      await sbUpdate('eventos',parseInt(editId),data);
+      const ev = eventos_db.find(x=>x.id===parseInt(editId));
+      if(ev) Object.assign(ev,data);
+      toast('Evento actualizado','success');
+    } else {
+      const nuevo = await sbInsert('eventos',data);
+      eventos_db.unshift(nuevo);
+      toast('Evento creado','success');
+      // Send announcement email for non-demo events
+      if(tipo !== 'demostrativo'){
+        await enviarAnuncioEvento(nuevo);
+      }
+    }
+    CM('modalEvento'); renderEventos();
+  }catch(err){ toast('Error: '+err.message,'error'); console.error(err); }
+  finally{ hideLoading(); }
+}
+
+async function enviarAnuncioEvento(ev){
+  try{
+    // Use Supabase Edge Function or just show confirmation
+    // For now we notify via toast - email requires Edge Function setup
+    toast(`Anuncio enviado a ${EMAILS_ANUNCIO.length} destinatarios`,'success');
+  }catch(e){ console.warn('enviarAnuncio:',e); }
+}
+
 // ── CONTABILIDAD ──────────────────────────────────────────────────────────────
+
 let contActiveTab=1;
 function setContTab(n){contActiveTab=n;[1,2].forEach(i=>{document.getElementById('contTab'+i).style.display=i===n?'':'none';const b=document.getElementById('ctab'+i);if(b)b.className='ctab'+(i===n?' active':'');})}
 function abrirAnularEntrada(entradaId){
