@@ -854,9 +854,9 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
         <!-- Campos cuando crea nuevo dia de campo -->
         <div id="ctcNuevoDemoFields" style="display:none;grid-column:1/-1;display:none">
           <div class="fg">
-            <div><label class="req">Nombre del día de campo</label><input type="text" id="ctcNombreEvento" placeholder="Ej: Día de campo Hiroshi Chibana"></div>
+            <div class="full"><label class="req">Nombre del día de campo</label><input type="text" id="ctcNombreEvento" placeholder="Ej: Día de campo Hiroshi Chibana"></div>
             <div><label class="req">Lugar</label><input type="text" id="ctcLugar" placeholder="Ej: Finca Los Mangales - Montero"></div>
-            <div><label>Zona</label>
+<div><label>Zona</label>
               <select id="ctcZona">
                 <option value="">Sin zona</option>
                 <option value="Norte">Norte</option>
@@ -872,11 +872,11 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
         </div>
         <!-- Campos hidden cuando selecciona evento existente -->
         <input type="hidden" id="ctcEventoId">
-        <div><label>Cantidad de personas estimadas</label><input type="number" min="1" id="ctcPersonas" placeholder="20"></div>
-        <div><label class="req">Fecha de entrega del material</label><input type="date" id="ctcFechaEntrega"></div>
-        <div><label>Hora de entrega</label><input type="time" id="ctcHoraEntrega"></div>
-        <div><label>Fecha de devolución del material</label><input type="date" id="ctcFechaDevolucion"></div>
-        <div><label>Hora de devolución</label><input type="time" id="ctcHoraDevolucion"></div>
+        <div class="full"><label class="req">Fecha en que necesitas el material</label><input type="date" id="ctcFechaEntrega"></div>
+        <div class="full"><label>Cantidad de personas estimadas</label><input type="number" min="1" id="ctcPersonas" placeholder="20"></div>
+        <input type="hidden" id="ctcHoraEntrega">
+        <input type="hidden" id="ctcFechaDevolucion">
+        <input type="hidden" id="ctcHoraDevolucion">
         <div class="full"><label>Observaciones</label><textarea id="ctcObs" rows="2" placeholder="Cualquier detalle adicional..."></textarea></div>
       </div>
       <div class="msec">Materiales solicitados</div>
@@ -2924,6 +2924,7 @@ function onCtcEventoSel(){
     document.getElementById('ctcEventoId').value = '';
     document.getElementById('ctcNombreEvento').value = '';
     document.getElementById('ctcLugar').value = '';
+    const pd=document.getElementById('ctcPersonasDemo');if(pd)pd.value='';
   }
 }
 
@@ -2989,7 +2990,7 @@ async function enviarSolicitudCtc(){
   const horaEnt=document.getElementById('ctcHoraEntrega').value;
   const fechaDev=document.getElementById('ctcFechaDevolucion').value;
   const horaDev=document.getElementById('ctcHoraDevolucion').value;
-  const personas=document.getElementById('ctcPersonas').value;
+  const personas=document.getElementById('ctcPersonas')?.value||'';
   const obs=document.getElementById('ctcObs').value.trim();
   if(!tipoEv){toast('Selecciona el tipo de evento','error');return;}
   const evSelVal=document.getElementById('ctcEventoSel')?.value;
