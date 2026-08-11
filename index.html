@@ -2988,7 +2988,7 @@ function renderMisSolicitudes(){
           const sal=salidas.find(x=>x.id===s.salida_id);
           const devuelto=salLinea.devuelto;
           const fechaEnt=sal?.fecha||'—';
-          const fechaDev=salLinea.devolucion_fecha||salLinea.baja_fecha||'—';
+          const fechaDev=salLinea.fechaDev||salLinea.fecha_dev||salLinea.devolucion_fecha||'—';
           entregadoHtml=`<div style="font-size:11px;color:var(--green-text);margin-top:2px">
             ✓ Asignado: <strong>${a?.code||'—'}</strong>
           </div>
