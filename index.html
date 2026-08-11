@@ -2491,7 +2491,31 @@ function renderDashboard(){
   const monLabel=MONEDA==='USD'?'USD':'Bs';
   const gaM=document.getElementById('gaMoneda1');
   if(gaM)gaM.textContent=monLabel;
-  setTimeout(()=>renderGastoChart(),50);
+  setTimeout(()=>{
+    const mesesA=getGastoMensual('activo');
+    const mesesC=getGastoMensual('consumible');
+    const canvas=document.getElementById('gastoLineChart');
+    if(canvas&&mesesA){
+      // Build combined bar chart
+      const now=new Date();const year=now.getFullYear();
+      const labels=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+      const maxVal=Math.max(...mesesA.map(m=>m.totalBs),...mesesC.map(m=>m.totalBs),1);
+      canvas.outerHTML='<div id="gastoLineChart" style="overflow-x:auto">'
+        +labels.map((l,i)=>{
+          const vA=mesesA[i]?.totalBs||0;
+          const vC=mesesC[i]?.totalBs||0;
+          const hA=Math.round(vA/maxVal*120);
+          const hC=Math.round(vC/maxVal*120);
+          return `<div style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;width:calc(100%/12);vertical-align:bottom">
+            <div style="display:flex;gap:2px;align-items:flex-end;height:130px">
+              <div title="Activos: Bs.${Math.round(vA)}" style="width:12px;height:${hA}px;background:var(--accent);border-radius:2px 2px 0 0"></div>
+              <div title="Consumibles: Bs.${Math.round(vC)}" style="width:12px;height:${hC}px;background:var(--amber);border-radius:2px 2px 0 0"></div>
+            </div>
+            <div style="font-size:10px;color:var(--text2)">${l}</div>
+          </div>`;
+        }).join('')+'</div>';
+    }
+  },50);
 }
 
 
