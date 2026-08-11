@@ -551,6 +551,11 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
         <div class="fr">
           <input type="text" id="filterSalida" placeholder="Buscar por destinatario, código, evento..." oninput="renderSalidas()">
           <select id="filterEstadoSalida" onchange="renderSalidas()"><option value="">Todos los estados</option><option value="pendiente">Pendiente</option><option value="entregado">Entregado</option><option value="devuelto">Devuelto</option><option value="cancelado">Cancelado</option></select>
+          <select id="filterItemSalida" onchange="renderSalidas()">
+            <option value="">Todos los tipos de ítem</option>
+            <option value="activo">Solo activos</option>
+            <option value="consumible">Solo consumibles</option>
+          </select>
           <select id="filterEventoSalida" onchange="renderSalidas()"><option value="">Todos los eventos</option><option value="demostrativo">Demostrativo de campo</option><option value="transferencia">Transferencia de conocimiento</option><option value="masivo">Evento masivo</option><option value="corporativo">Corporativo propio</option></select>
           <input type="date" id="filterSalidaFecha" onchange="renderSalidas()">
         </div>
@@ -2005,14 +2010,15 @@ async function cambiarEstado(id,estado){
   } catch(err){toast('Error: '+err.message,'error')}
 }
 function renderSalidas(){
-  const f=document.getElementById('filterSalida').value.toLowerCase();
-  const est=document.getElementById('filterEstadoSalida').value;
-  const ev=document.getElementById('filterEventoSalida').value;
-  const ff=document.getElementById('filterSalidaFecha').value;
+  const f=(document.getElementById('filterSalida')?.value||'').toLowerCase();
+  const est=document.getElementById('filterEstadoSalida')?.value||'';
+  const ev=document.getElementById('filterEventoSalida')?.value||'';
+  const ff=document.getElementById('filterSalidaFecha')?.value||'';
+  const fItem=document.getElementById('filterItemSalida')?.value||'';
   const {c,d}=SS.salidas;
   let list=salidas.filter(s=>{
     const m=s.destinatario.toLowerCase().includes(f)||(s.lugar_evento||s.lugarEvento||'').toLowerCase().includes(f)||(s.lineas||[]).some(l=>{const a=gActivo(l.activoId);const t=gTipo(l.tipoId);return(a?.code||'').toLowerCase().includes(f)||(t?.nombre||'').toLowerCase().includes(f)});
-    return m&&(!est||s.estado===est)&&(!ev||s.tipo_evento===ev||s.tipoEvento===ev)&&(!fItem||(s.lineas||[]).some(l=>l.tipo===fItem))&&(!ff||s.fecha===ff);
+    return m&&(!est||s.estado===est)&&(!ev||s.tipo_evento===ev||s.tipoEvento===ev)&&(!fItem||(s.lineas||[]).some(l=>l.tipo===fItem))&&(!fItem||(s.lineas||[]).some(l=>l.tipo===fItem))&&(!ff||s.fecha===ff);
   });
   list.sort((a,b)=>{let va=a[c]||'',vb=b[c]||'';return(va<vb?-1:va>vb?1:0)*d});
   document.getElementById('tbodySalidas').innerHTML=list.length?list.map(s=>{
