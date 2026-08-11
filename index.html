@@ -845,7 +845,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div><label class="req">Fecha</label><input type="date" id="sFecha"></div>
       <div class="full">
         <label class="req">Tipo de evento</label>
-        <select id="sTipoEvento" onchange="onSalidaTipoChange()"><option value="">Seleccionar…</option><option value="demostrativo">Demostrativo de campo</option><option value="transferencia">Transferencia de conocimiento (Nextfarming)</option><option value="masivo">Evento masivo</option><option value="corporativo">Corporativo propio</option></select>
+        <select id="sTipoEvento" onchange="onSalidaTipoChange()"><option value="">Seleccionar…</option><option value="sin_evento">Sin evento / Actividad puntual</option><option value="demostrativo">Demostrativo de campo</option><option value="transferencia">Transferencia de conocimiento (Nextfarming)</option><option value="masivo">Evento masivo</option><option value="corporativo">Corporativo propio</option></select>
         <div id="sEventoSelectorDiv" style="display:none" class="full">
             <label>Seleccionar evento existente (opcional)</label>
             <select id="sEventoSel" onchange="onSalidaEventoSel()">
@@ -1688,7 +1688,7 @@ function renderConsumibles(){
   tbody.innerHTML=list.length?list.map(t=>{
     const stk=getStockConsumible(t.id);
     return `<tr>
-      <td>${t.foto?`<img src="${t.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:6px">`:''}
+      <td>${t.foto?`<img src="${t.foto}" class="zoomable" data-zoom="${t.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:6px">`:''}
         <strong>${t.nombre}</strong>${t.desc?`<div style="font-size:11px;color:var(--text2)">${t.desc}</div>`:''}
       </td>
       <td style="color:var(--text2)">${t.unidad}</td>
@@ -1807,7 +1807,7 @@ function renderActivos(){
     const costo=(a.costoUnitBs||0)+(a.costoUnitUSD||0)*USD_RATE;
     const rowStyle=esBajaActivo?'opacity:.55':'';
     return `<tr style="${rowStyle}">
-      <td>${a.foto?`<img src="${a.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;border:1px solid var(--border);vertical-align:middle;margin-right:4px">`:''}<span class="code">${a.code}</span></td>
+      <td>${a.foto?`<img src="${a.foto}" class="zoomable" data-zoom="${a.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;border:1px solid var(--border);vertical-align:middle;margin-right:4px">`:''}<span class="code">${a.code}</span></td>
       <td>${t?t.nombre:'—'}</td>
       <td style="font-size:12px">${a.desc||''}</td>
       <td>${eopBadge(a.estadoOp)}</td>
@@ -2012,7 +2012,7 @@ function onSalidaTipoChange(){
   const tipo=document.getElementById('sTipoEvento').value;
   const div=document.getElementById('sEventoSelectorDiv');
   if(!div)return;
-  if(!tipo){div.style.display='none';return;}
+  if(!tipo||tipo==='sin_evento'){div.style.display='none';return;}
   const evList=eventos_db.filter(e=>e.tipo===tipo&&e.estado!=='cancelado'&&e.estado!=='finalizado');
   const sel=document.getElementById('sEventoSel');
   sel.innerHTML='<option value="">Sin evento específico</option>'+
@@ -2359,7 +2359,7 @@ function verBitacora(activoId){
     <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
       <div>
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-          ${a.foto?`<img src="${a.foto}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0">`:''}
+          ${a.foto?`<img src="${a.foto}" class="zoomable" data-zoom="${a.foto}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);flex-shrink:0">`:''}
           <div>
             <span class="code" style="font-size:14px">${a.code}</span>
             <div style="font-size:18px;font-weight:700">${t?.nombre||'—'}</div>
@@ -2553,7 +2553,7 @@ function renderDashboard(){
       : activosConProblema.map(a=>{
           const t=gTipo(a.tipoId);
           return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
-            ${a.foto?`<img src="${a.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
+            ${a.foto?`<img src="${a.foto}" class="zoomable" data-zoom="${a.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
             <div style="flex:1">
               <div style="font-weight:600;font-size:13px">${t?.nombre||'—'}</div>
               <div style="font-size:11px;color:var(--text2)">${a.code}</div>
@@ -3182,8 +3182,10 @@ function openLightbox(src){
 }
 // Event delegation for zoomable images
 document.addEventListener('click',function(e){
-  if(e.target.classList.contains('zoomable')&&e.target.dataset.zoom){
-    openLightbox(e.target.dataset.zoom);
+  const img=e.target.closest('img');
+  if(img&&(img.classList.contains('zoomable')||img.dataset.zoom)&&img.src&&!img.src.includes('data:')){
+    const src=img.dataset.zoom||img.src;
+    openLightbox(src);
   }
 });
 function closeLightbox(){
