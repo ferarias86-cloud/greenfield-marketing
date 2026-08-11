@@ -1358,7 +1358,8 @@ async function loadAll(){
     // Normalize tipos fields
     tipos=tipos.map(t=>{
       t.stockMin=t.stock_min||0;
-      t.desc=t.desc||'';
+      t.desc=t.descripcion||t.desc||'';
+      t.descripcion=t.descripcion||t.desc||'';
       t.abrev=t.abrev||'';
       return t;
     });
@@ -1369,6 +1370,7 @@ async function loadAll(){
       a.fechaCompra=a.fecha_compra||'';
       a.costoUnitBs=parseFloat(a.costo_unit_bs)||0;
       a.costoUnitUSD=parseFloat(a.costo_unit_usd)||0;
+      a.descripcion=a.descripcion||a.desc||'';
       a.bajaFecha=a.baja_fecha||'';
       a.bajaMotivo=a.baja_motivo||'';
       return a;
@@ -1698,7 +1700,7 @@ async function guardarActivo(){
     if(editId){
       const data={tipo_id:tipoId,desc:document.getElementById('acDesc').value.trim(),foto:document.getElementById('acFoto').value.trim()};
       await sbUpdate('activos',parseInt(editId),data);
-      const a=gActivo(parseInt(editId));a.tipoId=tipoId;a.desc=data.desc;a.foto=data.foto;
+      const a=gActivo(parseInt(editId));a.tipoId=tipoId;a.descripcion=data.descripcion||data.desc||'';a.foto=data.foto;
       toast('Unidad actualizada','success');
     } else {
       const t=gTipo(tipoId);
@@ -1827,7 +1829,7 @@ async function guardarEntrada(){
       if(!editId&&t?.tipo==='activo'){
         for(let j=0;j<cant;j++){
           const code=await genCode(t.abrev);
-          const ad=await sbInsert('activos',{tipo_id:tipoId,code,desc:'',foto:'',estado_op:'operativo',fecha_compra:fecha,costo_unit_bs:cBs,costo_unit_usd:cUSD});
+          const ad=await sbInsert('activos',{tipo_id:tipoId,code,descripcion:'',foto:'',estado_op:'operativo',fecha_compra:fecha,costo_unit_bs:cBs,costo_unit_usd:cUSD});
           ad.tipoId=ad.tipo_id;ad.estadoOp=ad.estado_op||'operativo';ad.fechaCompra=ad.fecha_compra||'';ad.costoUnitBs=cBs;ad.costoUnitUSD=cUSD;ad.bajaFecha='';ad.bajaMotivo='';
           activos.push(ad);activosCreados.push(ad.id);
         }
