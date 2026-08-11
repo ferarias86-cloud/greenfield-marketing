@@ -845,8 +845,14 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div><label class="req">Fecha</label><input type="date" id="sFecha"></div>
       <div class="full">
         <label class="req">Tipo de evento</label>
-        <select id="sTipoEvento" onchange="renderEvFields()"><option value="">Seleccionar…</option><option value="demostrativo">Demostrativo de campo</option><option value="transferencia">Transferencia de conocimiento (Nextfarming)</option><option value="masivo">Evento masivo</option><option value="corporativo">Corporativo propio</option></select>
-        <div id="evFieldsContainer"></div>
+        <select id="sTipoEvento" onchange="onSalidaTipoChange()"><option value="">Seleccionar…</option><option value="demostrativo">Demostrativo de campo</option><option value="transferencia">Transferencia de conocimiento (Nextfarming)</option><option value="masivo">Evento masivo</option><option value="corporativo">Corporativo propio</option></select>
+        <div id="sEventoSelectorDiv" style="display:none" class="full">
+            <label>Seleccionar evento existente (opcional)</label>
+            <select id="sEventoSel" onchange="onSalidaEventoSel()">
+              <option value="">Sin evento específico</option>
+            </select>
+          </div>
+          <div id="evFieldsContainer"></div>
       </div>
       <div class="full"><label>Observaciones</label><textarea id="sObs" rows="2"></textarea></div>
     </div>
@@ -2565,7 +2571,7 @@ function renderDashboard(){
       ? stockBajoList.map(t=>{
           const stk=t.tipo==='activo'?activosDisponibles(t.id).length:getStockConsumible(t.id);
           return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
-            ${t.foto?`<img src="${t.foto}" class="zoomable" onclick="openLightbox('${t.foto}')" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
+            ${t.foto?`<img src="${t.foto}" class="zoomable" data-zoom="${t.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
             <div style="flex:1">
               <div style="font-weight:600;font-size:13px">${t.nombre}</div>
               <div style="font-size:11px;color:var(--text2)">Stock: <strong style="color:var(--red-text)">${fmt(stk)}</strong> / Mín: ${fmt(t.stockMin||0)} ${t.unidad}</div>
@@ -3174,6 +3180,12 @@ function openLightbox(src){
   const img=document.getElementById('lightboxImg');
   if(ov&&img){img.src=src;ov.style.display='flex';}
 }
+// Event delegation for zoomable images
+document.addEventListener('click',function(e){
+  if(e.target.classList.contains('zoomable')&&e.target.dataset.zoom){
+    openLightbox(e.target.dataset.zoom);
+  }
+});
 function closeLightbox(){
   const ov=document.getElementById('lightboxOverlay');
   const img=document.getElementById('lightboxImg');
