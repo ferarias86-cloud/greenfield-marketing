@@ -875,7 +875,15 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     </div>
   </div>
   <div class="ctc-content">
-    <div class="sh"><div class="sh-title">Nueva solicitud de materiales</div></div>
+
+    <!-- TABS -->
+    <div style="display:flex;gap:0;margin-bottom:20px;border-bottom:2px solid var(--border)">
+      <button id="ctcTab1" onclick="switchCtcTab(1)" style="padding:10px 20px;border:none;background:none;font-size:14px;font-weight:600;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;cursor:pointer">Nueva solicitud</button>
+      <button id="ctcTab2" onclick="switchCtcTab(2)" style="padding:10px 20px;border:none;background:none;font-size:14px;font-weight:500;color:var(--text2);cursor:pointer">Mis solicitudes <span id="ctcSolCount" style="background:var(--surface2);border-radius:20px;font-size:11px;padding:2px 7px;margin-left:4px"></span></button>
+    </div>
+
+    <!-- TAB 1: NUEVA SOLICITUD -->
+    <div id="ctcTabContent1">
     <div class="card">
       <div class="msec" style="margin-top:0">Datos del evento</div>
       <div class="fg">
@@ -901,11 +909,11 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <button class="btn" style="width:100%;border-style:dashed" onclick="ctcCrearNuevoDemo()">+ Crear nuevo día de campo</button>
         </div>
         <!-- Campos cuando crea nuevo dia de campo -->
-        <div id="ctcNuevoDemoFields" style="display:none;grid-column:1/-1;display:none">
+        <div id="ctcNuevoDemoFields" style="display:none;grid-column:1/-1">
           <div class="fg">
             <div class="full"><label class="req">Nombre del día de campo</label><input type="text" id="ctcNombreEvento" placeholder="Ej: Día de campo Hiroshi Chibana"></div>
             <div><label class="req">Lugar</label><input type="text" id="ctcLugar" placeholder="Ej: Finca Los Mangales - Montero"></div>
-<div><label>Zona</label>
+            <div><label>Zona</label>
               <select id="ctcZona">
                 <option value="">Sin zona</option>
                 <option value="Norte">Norte</option>
@@ -919,13 +927,14 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
             </div>
           </div>
         </div>
-        <!-- Campos hidden cuando selecciona evento existente -->
         <input type="hidden" id="ctcEventoId">
-        <div class="full"><label class="req">Fecha en que necesitas el material</label><input type="date" id="ctcFechaEntrega"></div>
+        <input type="hidden" id="ctcNombreEvento">
+        <input type="hidden" id="ctcLugar">
         <input type="hidden" id="ctcPersonas">
         <input type="hidden" id="ctcHoraEntrega">
         <input type="hidden" id="ctcFechaDevolucion">
         <input type="hidden" id="ctcHoraDevolucion">
+        <div class="full"><label class="req">Fecha en que necesitas el material</label><input type="date" id="ctcFechaEntrega"></div>
         <div class="full"><label>Observaciones</label><textarea id="ctcObs" rows="2" placeholder="Cualquier detalle adicional..."></textarea></div>
       </div>
       <div class="msec">Materiales solicitados</div>
@@ -935,55 +944,13 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
         <button class="btn btn-primary" style="padding:10px 24px" onclick="enviarSolicitudCtc()">Enviar solicitud</button>
       </div>
     </div>
-    <div class="ctc-mis-sol">
-      <div style="font-size:14px;font-weight:600;margin-bottom:12px">Mis solicitudes</div>
+    </div>
+
+    <!-- TAB 2: MIS SOLICITUDES -->
+    <div id="ctcTabContent2" style="display:none">
       <div id="ctcMisSol"></div>
     </div>
-  </div>
-</div>
 
-<!-- MODAL ROLES -->
-<div class="modal-overlay" id="modalRoles">
-  <div class="modal modal-lg">
-    <button class="modal-close" onclick="CM('modalRoles')">x</button>
-    <div class="modal-title" id="modalRolesTitulo">Configurar rol</div>
-    <input type="hidden" id="rolesEditNombre">
-    <div style="margin-bottom:16px">
-      <label class="req">Nombre del rol</label>
-      <input type="text" id="rolesNombre" placeholder="Ej: Supervisor de campo">
-    </div>
-    <div class="msec" style="margin-top:0">Permisos de acceso</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px" id="rolesPermisos"></div>
-    <div class="modal-footer">
-      <button class="btn btn-danger" id="btnEliminarRol" onclick="eliminarRol()" style="display:none">Eliminar rol</button>
-      <button class="btn" onclick="CM('modalRoles')">Cancelar</button>
-      <button class="btn btn-primary" onclick="guardarRol()">Guardar</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL USUARIO -->
-<div class="modal-overlay" id="modalUsuario">
-  <div class="modal">
-    <button class="modal-close" onclick="CM('modalUsuario')">x</button>
-    <div class="modal-title" id="modalUsuarioTitulo">Nuevo usuario</div>
-    <input type="hidden" id="usuarioEditId">
-    <div class="fg">
-      <div class="full"><label class="req">Nombre completo</label><input type="text" id="usuarioNombre" placeholder="Juan Perez"></div>
-      <div class="full"><label class="req">Email</label><input type="email" id="usuarioEmail" placeholder="juan.perez@greenfield.com.bo" pattern=".*@greenfield\.com\.bo"></div>
-      <div class="full"><label class="req">Rol</label>
-        <select id="usuarioRol" id="usuarioRol"></select>
-      </div>
-      <div class="full" id="usuarioPasswordRow">
-        <label class="req">Contrasena inicial</label>
-        <input type="password" id="usuarioPassword" placeholder="Minimo 6 caracteres">
-        <div style="font-size:11px;color:var(--text2);margin-top:4px">El usuario podra cambiarla despues</div>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn" onclick="CM('modalUsuario')">Cancelar</button>
-      <button class="btn btn-primary" onclick="guardarUsuario()">Guardar</button>
-    </div>
   </div>
 </div>
 
@@ -2968,13 +2935,15 @@ function renderCtcView(){
   const ctcShell = document.getElementById('ctcShell');
   if(appShell) appShell.style.display='none';
   if(ctcShell) ctcShell.style.display='flex';
-  // Set user chip
   const chip = document.getElementById('ctcUserChip');
   if(chip) chip.textContent = (_usuariosCache[currentUser]?.nombre||currentUser) + ' · CTC';
-  // Init form
   if(!ctcLineas||ctcLineas.length===0) ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
   renderCtcLineas();
-  renderMisSolicitudes();
+  // Update solicitudes count badge
+  const mis=solicitudes_db.filter(s=>s.ctc_email===currentUser);
+  const badge=document.getElementById('ctcSolCount');
+  if(badge)badge.textContent=mis.length||'';
+  switchCtcTab(1);
 }
 
 function irBitacoraActivo(activoId){
@@ -3014,14 +2983,28 @@ function renderMisSolicitudes(){
       if(s.estado==='aprobada'&&salLinea){
         if(tipo==='activo'){
           const a=gActivo(salLinea.activo_id||salLinea.activoId);
-          entregadoHtml=`<div style="font-size:11px;color:var(--green-text);margin-top:2px">✓ Asignado: <strong>${a?.code||'—'}</strong></div>`;
+          const sal=salidas.find(x=>x.id===s.salida_id);
+          const devuelto=salLinea.devuelto;
+          const fechaEnt=sal?.fecha||'—';
+          const fechaDev=salLinea.devolucion_fecha||salLinea.baja_fecha||'—';
+          entregadoHtml=`<div style="font-size:11px;color:var(--green-text);margin-top:2px">
+            ✓ Asignado: <strong>${a?.code||'—'}</strong>
+          </div>
+          <div style="font-size:11px;color:var(--text2);margin-top:2px">
+            📦 Entregado: ${fechaEnt}
+          </div>
+          ${devuelto?`<div style="font-size:11px;color:var(--green-text);margin-top:2px">↩ Devuelto: ${fechaDev}</div>`
+            :`<div style="font-size:11px;color:var(--amber-text);margin-top:2px">⏳ Pendiente de devolución</div>`}`;
         } else {
           const cantEnt=salLinea.cantidad||0;
           const cantSol=l.cantidad||0;
+          const sal=salidas.find(x=>x.id===s.salida_id);
+          const fechaEnt=sal?.fecha||'—';
           const color=cantEnt<cantSol?'var(--amber-text)':'var(--green-text)';
           entregadoHtml=`<div style="font-size:11px;color:${color};margin-top:2px">
             ${cantEnt<cantSol?'⚠':'✓'} Entregado: <strong>${cantEnt}</strong> de ${cantSol} solicitados
-          </div>`;
+          </div>
+          <div style="font-size:11px;color:var(--text2);margin-top:2px">📦 Fecha de entrega: ${fechaEnt}</div>`;
         }
       }
       return `<div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
@@ -3052,6 +3035,13 @@ function renderMisSolicitudes(){
   }).join('');
 }
 
+function switchCtcTab(n){
+  document.getElementById('ctcTab1').style.cssText=n===1?'padding:10px 20px;border:none;background:none;font-size:14px;font-weight:600;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;cursor:pointer':'padding:10px 20px;border:none;background:none;font-size:14px;font-weight:500;color:var(--text2);cursor:pointer';
+  document.getElementById('ctcTab2').style.cssText=n===2?'padding:10px 20px;border:none;background:none;font-size:14px;font-weight:600;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;cursor:pointer':'padding:10px 20px;border:none;background:none;font-size:14px;font-weight:500;color:var(--text2);cursor:pointer';
+  document.getElementById('ctcTabContent1').style.display=n===1?'':'none';
+  document.getElementById('ctcTabContent2').style.display=n===2?'':'none';
+  if(n===2)renderMisSolicitudes();
+}
 function onCtcTipoChange(){
   const tipo = document.getElementById('ctcTipoEvento').value;
   const selectorDiv = document.getElementById('ctcEventoSelectorDiv');
