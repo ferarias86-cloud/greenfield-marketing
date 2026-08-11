@@ -2997,17 +2997,57 @@ function renderMisSolicitudes(){
   if(!cont)return;
   if(!mis.length){cont.innerHTML='<div class="empty" style="text-align:center;color:var(--text2);padding:20px">Aún no tienes solicitudes</div>';return;}
   cont.innerHTML=mis.map(s=>{
-    const ev=EVENTOS[s.tipo_evento];
+    const lineas=s.lineas||[];
+    // If approved, get salida lineas to compare
+    let salidaLineas=[];
+    if(s.salida_id){
+      const sal=salidas.find(x=>x.id===s.salida_id);
+      salidaLineas=sal?.lineas||[];
+    }
+    const itemsHtml=lineas.map(l=>{
+      const t=gTipo(l.tipo_id||l.tipoId);
+      const nombre=t?.nombre||'Ítem desconocido';
+      const tipo=t?.tipo||'consumible';
+      // Find matching salida linea
+      const salLinea=salidaLineas.find(sl=>(sl.tipo_id||sl.tipoId)===l.tipo_id&&(sl.tipo===tipo||true));
+      let entregadoHtml='';
+      if(s.estado==='aprobada'&&salLinea){
+        if(tipo==='activo'){
+          const a=gActivo(salLinea.activo_id||salLinea.activoId);
+          entregadoHtml=`<div style="font-size:11px;color:var(--green-text);margin-top:2px">✓ Asignado: <strong>${a?.code||'—'}</strong></div>`;
+        } else {
+          const cantEnt=salLinea.cantidad||0;
+          const cantSol=l.cantidad||0;
+          const color=cantEnt<cantSol?'var(--amber-text)':'var(--green-text)';
+          entregadoHtml=`<div style="font-size:11px;color:${color};margin-top:2px">
+            ${cantEnt<cantSol?'⚠':'✓'} Entregado: <strong>${cantEnt}</strong> de ${cantSol} solicitados
+          </div>`;
+        }
+      }
+      return `<div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
+        <span class="badge ${tipo==='activo'?'bg-blue':'bg-amber'}" style="font-size:10px;flex-shrink:0">${tipo==='activo'?'Equipo':'Consumible'}</span>
+        <div style="flex:1">
+          <div style="font-size:13px"><strong>${nombre}</strong> ×${fmt(l.cantidad)}</div>
+          ${l.detalle?`<div style="font-size:11px;color:var(--text2)">${l.detalle}</div>`:''}
+          ${entregadoHtml}
+        </div>
+      </div>`;
+    }).join('');
     return `<div class="sol-card">
       <div class="sol-card-header">
         <div>
-          <div style="font-weight:600">${ev?.label||s.tipo_evento} — ${s.nombre_evento||s.lugar_evento}</div>
-          <div style="font-size:12px;color:var(--text2)">${s.fecha_entrega} · Solicitud ${padId(s.id)}</div>
+          <div style="font-weight:600">${s.tipo_evento?TIPO_EV_LABELS[s.tipo_evento]||s.tipo_evento:''} — ${s.nombre_evento||s.lugar_evento||'—'}</div>
+          <div style="font-size:12px;color:var(--text2)">Material para: ${s.fecha_entrega||'—'} · Solicitud ${padId(s.id)}</div>
         </div>
         ${solEstadoBadge(s.estado)}
       </div>
-      ${s.motivo_rechazo?`<div style="font-size:12px;color:var(--red-text);margin-top:6px"><strong>Motivo:</strong> ${s.motivo_rechazo}</div>`:''}
-      ${s.salida_id?`<div style="font-size:12px;color:var(--green-text);margin-top:6px">✓ Orden de entrega generada</div>`:''}
+      <div style="margin-top:10px;background:var(--surface2);border-radius:var(--radius);padding:10px 14px">
+        <div style="font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Materiales solicitados</div>
+        ${itemsHtml||'<div style="color:var(--text2);font-size:12px">Sin ítems</div>'}
+      </div>
+      ${s.motivo_rechazo?`<div style="margin-top:8px;padding:8px 12px;background:var(--red-bg);border-radius:var(--radius);font-size:12px;color:var(--red-text)"><strong>Motivo de rechazo:</strong> ${s.motivo_rechazo}</div>`:''}
+      ${s.observaciones?`<div style="margin-top:6px;font-size:12px;color:var(--text2)"><strong>Obs:</strong> ${s.observaciones}</div>`:''}
+      ${s.salida_id?`<div style="margin-top:8px;padding:8px 12px;background:var(--green-bg);border-radius:var(--radius);font-size:12px;color:var(--green-text)">✓ Orden de entrega generada — los materiales están listos para retiro</div>`:''}
     </div>`;
   }).join('');
 }
