@@ -224,6 +224,11 @@ tr:hover td{background:var(--surface2)}
 .pu-prev-name{font-weight:600;margin-bottom:2px}
 .pu-prev-size{color:var(--text2)}
 .pu-remove{background:var(--red-bg);border:1px solid var(--red-border);color:var(--red-text);border-radius:var(--radius);padding:3px 8px;cursor:pointer;font-size:11px;font-weight:600;white-space:nowrap}
+/* LIGHTBOX */
+.lightbox-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.lightbox-overlay img{max-width:90vw;max-height:90vh;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+.lightbox-close{position:absolute;top:16px;right:24px;color:#fff;font-size:32px;cursor:pointer;line-height:1}
+img.zoomable{cursor:zoom-in}
 /* SOLICITUDES */
 .sol-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:12px;transition:box-shadow .15s}
 .sol-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.08)}
@@ -896,6 +901,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <label class="req">Tipo de evento</label>
           <select id="ctcTipoEvento" onchange="onCtcTipoChange()">
             <option value="">Seleccionar...</option>
+            <option value="sin_evento">Sin evento / Actividad puntual</option>
             <option value="demostrativo">Día de campo</option>
             <option value="transferencia">Transferencia de conocimiento (NextFarming)</option>
             <option value="masivo">Evento masivo</option>
@@ -908,6 +914,17 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
           <select id="ctcEventoSel" onchange="onCtcEventoSel()">
             <option value="">Seleccionar evento...</option>
           </select>
+        </div>
+        <!-- Sin evento - campos libres -->
+        <div class="full" id="ctcSinEventoFields" style="display:none">
+          <div class="fg">
+            <div class="full"><label class="req">Descripción de la actividad</label>
+              <input type="text" id="ctcDescActividad" placeholder="Ej: Imágenes de cosecha con dron - finca San Juan">
+            </div>
+            <div><label class="req">Lugar</label>
+              <input type="text" id="ctcLugarSinEvento" placeholder="Ej: Finca San Juan - Warnes">
+            </div>
+          </div>
         </div>
         <!-- Boton crear nuevo dia de campo -->
         <div class="full" id="ctcNuevoDemoDiv" style="display:none">
@@ -956,6 +973,49 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div id="ctcMisSol"></div>
     </div>
 
+  </div>
+</div>
+
+<!-- MODAL USUARIO -->
+<div class="modal-overlay" id="modalUsuario" style="display:none">
+  <div class="modal">
+    <button class="modal-close" onclick="CM('modalUsuario')">×</button>
+    <div class="modal-title" id="modalUsuarioTitulo">Nuevo usuario</div>
+    <input type="hidden" id="usuarioEditId">
+    <div class="fg">
+      <div class="full"><label class="req">Nombre completo</label><input type="text" id="usuarioNombre" placeholder="Juan Perez"></div>
+      <div class="full"><label class="req">Email</label><input type="email" id="usuarioEmail" placeholder="juan.perez@greenfield.com.bo"></div>
+      <div class="full"><label class="req">Rol</label><select id="usuarioRol"></select></div>
+      <div class="full" id="usuarioPasswordRow">
+        <label class="req">Contraseña inicial</label>
+        <input type="password" id="usuarioPassword" placeholder="Mínimo 6 caracteres">
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">El usuario podrá cambiarla después</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="CM('modalUsuario')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarUsuario()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ROLES -->
+<div class="modal-overlay" id="modalRoles" style="display:none">
+  <div class="modal modal-lg">
+    <button class="modal-close" onclick="CM('modalRoles')">×</button>
+    <div class="modal-title" id="modalRolesTitulo">Configurar rol</div>
+    <input type="hidden" id="rolesEditNombre">
+    <div style="margin-bottom:16px">
+      <label class="req">Nombre del rol</label>
+      <input type="text" id="rolesNombre" placeholder="Ej: Supervisor de campo">
+    </div>
+    <div class="msec" style="margin-top:0">Permisos de acceso</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px" id="rolesPermisos"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="btnEliminarRol" onclick="eliminarRol()" style="display:none">Eliminar rol</button>
+      <button class="btn" onclick="CM('modalRoles')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarRol()">Guardar</button>
+    </div>
   </div>
 </div>
 
@@ -1141,8 +1201,8 @@ const fmtM=n=>'Bs '+Number(n).toLocaleString('es-BO',{minimumFractionDigits:2,ma
 const fmtUSD=n=>'USD '+Number(n).toLocaleString('es-BO',{minimumFractionDigits:2,maximumFractionDigits:2});
 const padId=n=>'#'+String(n).padStart(4,'0');
 const today=()=>new Date().toISOString().split('T')[0];
-const CM=id=>document.getElementById(id).classList.remove('open');
-const OM=id=>document.getElementById(id).classList.add('open');
+const CM=id=>{const el=document.getElementById(id);if(el){el.classList.remove('open');if(el.classList.contains('modal-overlay'))el.style.display='none';}};
+const OM=id=>{const el=document.getElementById(id);if(el){el.classList.add('open');if(el.classList.contains('modal-overlay'))el.style.display='flex';}};
 function fmtD(bs){return MONEDA==='USD'?fmtUSD(bs/USD_RATE):fmtM(bs)}
 function fmtDusd(usd){return MONEDA==='USD'?fmtUSD(usd):fmtM(usd*USD_RATE)}
 
@@ -1941,6 +2001,27 @@ function renderSLineas(){
   sLineas.forEach((l,i)=>{const st=document.getElementById('sTyp_'+i);if(st&&l.tipoId)st.value=l.tipoId;const sa=document.getElementById('sAct_'+i);if(sa&&l.activoId)sa.value=l.activoId;});
 }
 function onSalidaTipoChange(i,sel){sLineas[i].tipoId=parseInt(sel.value)||'';sLineas[i].activoId='';const t=gTipo(sLineas[i].tipoId);sLineas[i].modo=t?.tipo||'';renderSLineas()}
+function onSalidaTipoChange(){
+  renderEvFields();
+  const tipo=document.getElementById('sTipoEvento').value;
+  const div=document.getElementById('sEventoSelectorDiv');
+  if(!div)return;
+  if(!tipo){div.style.display='none';return;}
+  const evList=eventos_db.filter(e=>e.tipo===tipo&&e.estado!=='cancelado'&&e.estado!=='finalizado');
+  const sel=document.getElementById('sEventoSel');
+  sel.innerHTML='<option value="">Sin evento específico</option>'+
+    evList.map(e=>`<option value="${e.id}">${e.nombre} — ${e.lugar||''} (${e.fecha_inicio||''})</option>`).join('');
+  div.style.display='';
+}
+function onSalidaEventoSel(){
+  const evId=parseInt(document.getElementById('sEventoSel').value);
+  const ev=eventos_db.find(e=>e.id===evId);
+  if(ev){
+    const lEl=document.getElementById('sLugar');if(lEl)lEl.value=ev.lugar||'';
+    const dEl=document.getElementById('sDestinatario');
+    const fEl=document.getElementById('sFecha');if(fEl&&!fEl.value)fEl.value=ev.fecha_inicio||'';
+  }
+}
 function renderEvFields(){
   const tipo=document.getElementById('sTipoEvento').value;const c=document.getElementById('evFieldsContainer');
   if(!tipo){c.innerHTML='';return}
@@ -2484,7 +2565,7 @@ function renderDashboard(){
       ? stockBajoList.map(t=>{
           const stk=t.tipo==='activo'?activosDisponibles(t.id).length:getStockConsumible(t.id);
           return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
-            ${t.foto?`<img src="${t.foto}" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
+            ${t.foto?`<img src="${t.foto}" class="zoomable" onclick="openLightbox('${t.foto}')" style="width:32px;height:32px;object-fit:cover;border-radius:5px;flex-shrink:0">`:'<div style="width:32px;height:32px;border-radius:5px;background:var(--surface2);flex-shrink:0"></div>'}
             <div style="flex:1">
               <div style="font-weight:600;font-size:13px">${t.nombre}</div>
               <div style="font-size:11px;color:var(--text2)">Stock: <strong style="color:var(--red-text)">${fmt(stk)}</strong> / Mín: ${fmt(t.stockMin||0)} ${t.unidad}</div>
@@ -3088,6 +3169,18 @@ function renderMisSolicitudes(){
   }).join('');
 }
 
+function openLightbox(src){
+  const ov=document.getElementById('lightboxOverlay');
+  const img=document.getElementById('lightboxImg');
+  if(ov&&img){img.src=src;ov.style.display='flex';}
+}
+function closeLightbox(){
+  const ov=document.getElementById('lightboxOverlay');
+  const img=document.getElementById('lightboxImg');
+  if(ov)ov.style.display='none';
+  if(img)img.src='';
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox();});
 function switchCtcTab(n){
   document.getElementById('ctcTab1').style.cssText=n===1?'padding:10px 20px;border:none;background:none;font-size:14px;font-weight:600;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;cursor:pointer':'padding:10px 20px;border:none;background:none;font-size:14px;font-weight:500;color:var(--text2);cursor:pointer';
   document.getElementById('ctcTab2').style.cssText=n===2?'padding:10px 20px;border:none;background:none;font-size:14px;font-weight:600;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px;cursor:pointer':'padding:10px 20px;border:none;background:none;font-size:14px;font-weight:500;color:var(--text2);cursor:pointer';
@@ -3100,21 +3193,27 @@ function onCtcTipoChange(){
   const selectorDiv = document.getElementById('ctcEventoSelectorDiv');
   const nuevoDiv = document.getElementById('ctcNuevoDemoDiv');
   const nuevoCampos = document.getElementById('ctcNuevoDemoFields');
-  // Reset
+  const sinEventoFields = document.getElementById('ctcSinEventoFields');
+  // Reset all
   if(selectorDiv) selectorDiv.style.display = 'none';
   if(nuevoDiv) nuevoDiv.style.display = 'none';
   if(nuevoCampos) nuevoCampos.style.display = 'none';
+  if(sinEventoFields) sinEventoFields.style.display = 'none';
   document.getElementById('ctcEventoId').value = '';
   document.getElementById('ctcNombreEvento').value = '';
   document.getElementById('ctcLugar').value = '';
   if(!tipo) return;
+  // Sin evento - show free fields
+  if(tipo === 'sin_evento'){
+    if(sinEventoFields) sinEventoFields.style.display = '';
+    return;
+  }
   // Load events of this type
   const evList = eventos_db.filter(e => e.tipo === tipo && e.estado !== 'cancelado' && e.estado !== 'finalizado');
   const sel = document.getElementById('ctcEventoSel');
   sel.innerHTML = '<option value="">Seleccionar evento...</option>' +
     evList.map(e => `<option value="${e.id}">${e.nombre} — ${e.lugar||''} (${e.fecha_inicio||''})</option>`).join('');
   if(selectorDiv) selectorDiv.style.display = '';
-  // Show create button only for demostrativo
   if(tipo === 'demostrativo' && nuevoDiv) nuevoDiv.style.display = '';
 }
 
@@ -3201,6 +3300,15 @@ async function enviarSolicitudCtc(){
   const personas=document.getElementById('ctcPersonas')?.value||'';
   const obs=document.getElementById('ctcObs').value.trim();
   if(!tipoEv){toast('Selecciona el tipo de evento','error');return;}
+  // Handle sin_evento
+  if(tipoEv==='sin_evento'){
+    const desc=document.getElementById('ctcDescActividad')?.value.trim();
+    const lugarSE=document.getElementById('ctcLugarSinEvento')?.value.trim();
+    if(!desc){toast('Describe la actividad','error');return;}
+    if(!lugarSE){toast('El lugar es obligatorio','error');return;}
+    document.getElementById('ctcNombreEvento').value=desc;
+    document.getElementById('ctcLugar').value=lugarSE;
+  }
   const evSelVal=document.getElementById('ctcEventoSel')?.value;
   const evIdVal=document.getElementById('ctcEventoId')?.value;
   const nuevoCamposVisible=document.getElementById('ctcNuevoDemoFields')?.style.display!=='none';
@@ -3783,5 +3891,9 @@ if('serviceWorker' in navigator){
 
 </script>
 
+<div id="lightboxOverlay" class="lightbox-overlay" style="display:none" onclick="closeLightbox()">
+  <span class="lightbox-close">×</span>
+  <img id="lightboxImg" src="" alt="">
+</div>
 </body>
 </html>
