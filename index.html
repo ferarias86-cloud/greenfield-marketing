@@ -1443,8 +1443,8 @@ async function doLogin(){
   if(!email||!pass){err.textContent='Ingresa tu email y contraseña';err.style.display='';return}
   err.style.display='none';showLoading('Iniciando sesión...');
   try{
-    const {data,error}=await db.auth.signInWithPassword({email,password:pass});
-    if(error)throw error;
+    await db.auth.signOut();
+    const {data,error}=await db.auth.signInWithPassword;
     currentUser=email;
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('offlineBanner').style.display='none';
@@ -1474,10 +1474,16 @@ async function doLogin(){
   }finally{hideLoading()}
 }
 async function doLogout(){
-  await db.auth.signOut();currentUser=null;
+  await db.auth.signOut();
+  currentUser=null;_currentUserRole='';
+  // Clear all app data
+  solicitudes_db=[];usuariosLista=[];rolesLista=[];eventos_db=[];
+  // Hide all shells
   document.getElementById('loginScreen').style.display='flex';
   document.getElementById('appShell').style.display='none';
-  ['loginPass','loginEmail'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ctcShell').style.display='none';
+  ['loginPass','loginEmail'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('loginError').style.display='none';
 }
 
 
@@ -3689,6 +3695,7 @@ document.getElementById('offlineBanner').style.display='none';
 // Init CTC lineas
 ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
 (async()=>{
+  // Clear any stale session data on load
   const {data:{session}}=await db.auth.getSession();
   if(session){
     const email=session.user.email;
