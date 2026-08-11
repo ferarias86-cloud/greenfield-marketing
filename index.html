@@ -1496,10 +1496,11 @@ function initNavVisibility(){
   if(navEv)navEv.style.display=(isAdmin||p.crear_eventos===true||p.dashboard===true)?'':'none';
 }
 function showPage(id,btn){
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>{p.classList.remove('active');});
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
-  document.getElementById('page-'+id).classList.add('active');
-  btn.classList.add('active');
+  const pageEl=document.getElementById('page-'+id);
+  if(pageEl)pageEl.classList.add('active');
+  if(btn)btn.classList.add('active');
   if(id==='contabilidad')poblarContItemSel();
   if(id==='solicitudes')renderSolicitudes();
   if(id==='usuarios'){
@@ -2005,7 +2006,7 @@ function renderSalidas(){
   const {c,d}=SS.salidas;
   let list=salidas.filter(s=>{
     const m=s.destinatario.toLowerCase().includes(f)||(s.lugar_evento||s.lugarEvento||'').toLowerCase().includes(f)||(s.lineas||[]).some(l=>{const a=gActivo(l.activoId);const t=gTipo(l.tipoId);return(a?.code||'').toLowerCase().includes(f)||(t?.nombre||'').toLowerCase().includes(f)});
-    return m&&(!est||s.estado===est)&&(!ev||s.tipo_evento===ev||s.tipoEvento===ev)&&(!ff||s.fecha===ff);
+    return m&&(!est||s.estado===est)&&(!ev||s.tipo_evento===ev||s.tipoEvento===ev)&&(!fItem||(s.lineas||[]).some(l=>l.tipo===fItem))&&(!ff||s.fecha===ff);
   });
   list.sort((a,b)=>{let va=a[c]||'',vb=b[c]||'';return(va<vb?-1:va>vb?1:0)*d});
   document.getElementById('tbodySalidas').innerHTML=list.length?list.map(s=>{
@@ -2099,18 +2100,19 @@ function verOrden(id){
       <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px">Emitido por</div><strong>${USUARIOS[s.user_name]?.name||s.user_name||'—'}</strong></div>
     </div>
     <table class="orden-table">
-      <thead><tr><th>Código</th><th>Tipo / Descripción</th><th style="text-align:center">Cant.</th><th>Cond. entrega</th><th>Detalle físico</th><th>Devolución</th></tr></thead>
+      <thead><tr><th>Código</th><th>Tipo / Descripción</th><th style="text-align:center">Cant.</th><th>Cond. entrega</th><th>Entregado</th><th>Devolución</th></tr></thead>
       <tbody>${(s.lineas||[]).map((l,idx)=>{
         const a=gActivo(l.activoId);const t=gTipo(l.tipoId);const esA=l.tipo==='activo';
         const devBtn=esA&&!l.devuelto&&s.estado!=='cancelado'?`<button class="btn btn-sm btn-primary no-print" style="font-size:11px" onclick="abrirDevolucion(${s.id},${idx})">Registrar devolución</button>`:'';
-        const devInfo=l.devuelto?`${condBadge(l.condDev)} ${diffBadge(l.condicion,l.condDev)}<br><span style="font-size:11px;color:var(--text2)">${l.detalleDev||''}</span><br><span style="font-size:10px;color:var(--text3)">${l.fechaDev}</span>`:'';
+        const devInfo=l.devuelto?`${condBadge(l.condDev)} ${diffBadge(l.condicion,l.condDev)}<br><span style="font-size:11px;color:var(--text2)">${l.detalleDev||''}</span><br><span style="font-size:10px;color:var(--text3)">${l.fechaDev}</span>`:(esA?'<span style="font-size:11px;color:var(--amber-text)">⏳ Por devolver</span>':'');
+        const tipoBadge=esA?'<span class="badge bg-blue" style="font-size:10px">Activo</span>':'<span class="badge bg-amber" style="font-size:10px">Consumible</span>';
         return `<tr>
-          <td>${esA&&a?`<span class="code">${a.code}</span>`:'—'}</td>
-          <td style="font-weight:600">${t?.nombre||'—'}<br>${esA&&a?`<span style="font-size:11px;color:var(--text2)">${a.desc||''}</span>`:''}
+          <td>${esA&&a?`<span class="code">${a.code}</span>`:'—'}<br>${tipoBadge}</td>
+          <td style="font-weight:600">${t?.nombre||'—'}<br>${esA&&a?`<span style="font-size:11px;color:var(--text2)">${a.descripcion||''}</span>`:''}
           </td>
           <td style="text-align:center;font-weight:700">${fmt(l.cantidad)}</td>
-          <td>${esA?condBadge(l.condicion):'<span style="font-size:11px;color:var(--text3)">N/A</span>'}</td>
-          <td style="font-size:12px">${l.detalle||''}</td>
+          <td>${esA?condBadge(l.condicion):'<span style="font-size:11px;color:var(--text2)">N/A</span>'}</td>
+          <td style="font-size:12px;color:var(--text2)">${s.fecha||'—'}</td>
           <td>${devBtn}${devInfo}</td>
         </tr>`;
       }).join('')}</tbody>
@@ -3030,7 +3032,20 @@ function renderMisSolicitudes(){
       </div>
       ${s.motivo_rechazo?`<div style="margin-top:8px;padding:8px 12px;background:var(--red-bg);border-radius:var(--radius);font-size:12px;color:var(--red-text)"><strong>Motivo de rechazo:</strong> ${s.motivo_rechazo}</div>`:''}
       ${s.observaciones?`<div style="margin-top:6px;font-size:12px;color:var(--text2)"><strong>Obs:</strong> ${s.observaciones}</div>`:''}
-      ${s.salida_id?`<div style="margin-top:8px;padding:8px 12px;background:var(--green-bg);border-radius:var(--radius);font-size:12px;color:var(--green-text)">✓ Orden de entrega generada — los materiales están listos para retiro</div>`:''}
+      ${s.salida_id?`<div style="margin-top:8px;padding:8px 12px;background:var(--green-bg);border-radius:var(--radius);font-size:12px;color:var(--green-text)">
+        ${(()=>{
+          const sal=salidas.find(x=>x.id===s.salida_id);
+          const lineas=sal?.lineas||[];
+          const tieneActivos=lineas.some(l=>l.tipo==='activo');
+          const todoEntregado=lineas.length>0&&lineas.every(l=>l.tipo!=='activo'||l.devuelto!==undefined);
+          const pendDevolucion=tieneActivos&&lineas.some(l=>l.tipo==='activo'&&!l.devuelto);
+          const todoDevuelto=tieneActivos&&lineas.filter(l=>l.tipo==='activo').every(l=>l.devuelto);
+          if(sal?.estado==='pendiente') return '📦 Tu solicitud fue aprobada — los materiales están listos para retiro';
+          if(sal?.estado==='devuelto'||todoDevuelto) return '✅ Todos los activos han sido devueltos correctamente';
+          if(pendDevolucion) return '✓ Materiales entregados — recuerda devolver los activos asignados a tiempo';
+          return '✓ Materiales entregados';
+        })()}
+      </div>`:''}
     </div>`;
   }).join('');
 }
