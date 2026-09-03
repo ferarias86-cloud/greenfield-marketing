@@ -1566,7 +1566,7 @@ function initNavVisibility(){
   const isAdmin=esAdmin();
   // Solicitudes tab - visible if admin or has solicitudes permission
   const navSol=document.getElementById('navSolicitudes');
-  if(navSol)navSol.style.display=(isAdmin||p.solicitudes===true)?'':'none';
+  if(navSol)navSol.style.display=(isAdmin||p.solicitudes===true||p['solicitudes']==='true')?'':'none';
   // Usuarios tab - visible only if admin
   const navUs=document.getElementById('navUsuarios');
   if(navUs)navUs.style.display=isAdmin?'':'none';
@@ -2881,7 +2881,8 @@ function solEstadoBadge(e){
 function renderSolicitudes(){
   const filtro=document.getElementById('filterSolEstado')?.value||'';
   const nav=document.getElementById('navSolicitudes');
-  if(nav)nav.style.display=esAdmin()?'':'none';
+  const p=getPermisosRol(_currentUserRole)||{};
+  if(nav)nav.style.display=(esAdmin()||p.solicitudes===true)?'':'none';
   const cont=document.getElementById('solicitudesContent');
   if(!cont)return;
   let list=solicitudes_db.filter(s=>!filtro||s.estado===filtro);
@@ -2905,7 +2906,7 @@ function renderSolicitudes(){
         </div>
         <div style="display:flex;gap:8px;align-items:center">
           ${solEstadoBadge(s.estado)}
-          ${s.estado==='pendiente'&&esAdmin()?`<button class="btn btn-sm btn-primary" onclick="abrirAprobarSol(${s.id})">Revisar y aprobar</button>`:''}
+          ${(s.estado==='pendiente'&&(esAdmin()||((getPermisosRol(_currentUserRole)||{}).solicitudes===true)))?`<button class="btn btn-sm btn-primary" onclick="abrirAprobarSol(${s.id})">Revisar y aprobar</button>`:''}
           ${s.salida_id?`<button class="btn btn-sm" onclick="verOrden(${s.salida_id})">Ver orden</button>`:''}
         </div>
       </div>
