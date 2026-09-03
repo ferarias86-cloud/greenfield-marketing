@@ -3326,7 +3326,7 @@ async function enviarSolicitudCtc(){
   const evSelVal=document.getElementById('ctcEventoSel')?.value;
   const evIdVal=document.getElementById('ctcEventoId')?.value;
   const nuevoCamposVisible=document.getElementById('ctcNuevoDemoFields')?.style.display!=='none';
-  if(!evIdVal&&!nuevoCamposVisible&&evSelVal===''){toast('Selecciona un evento de la lista','error');return;}
+  if(tipoEv!=='sin_evento'&&!evIdVal&&!nuevoCamposVisible&&evSelVal===''){toast('Selecciona un evento de la lista','error');return;}
   if(nuevoCamposVisible&&!nombreEv){toast('Escribe el nombre del día de campo','error');return;}
   if(nuevoCamposVisible&&!lugar){toast('Escribe el lugar del evento','error');return;}
   if(!fechaEnt){toast('La fecha de entrega es obligatoria','error');return;}
