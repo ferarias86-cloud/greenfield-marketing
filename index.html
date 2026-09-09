@@ -3370,6 +3370,7 @@ function renderCtcLineas(){
         ${ctcLineas.length>1?`<button onclick="removeCtcLinea(${i})" style="border:none;background:none;cursor:pointer;color:var(--text2);font-size:16px">✕</button>`:''}
       </div>
       ${t ? `<div class="item-selected-chip">
+        ${t.foto?`<img src="${t.foto}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0">`:`<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px">${t.tipo==='activo'?'📦':'🏷'}</div>`}
         <div class="chip-name">${t.nombre}</div>
         ${badge}
         <button class="chip-remove" onclick="ctcLineas[${i}].tipoId='';renderCtcLineas()">✕</button>
@@ -3404,9 +3405,11 @@ function showItemDropdown(idx, query, inputEl){
     const noStock = stk <= 0;
     const badge = t.tipo==='activo'?'<span class="badge bg-blue" style="font-size:10px">Activo</span>':'<span class="badge bg-amber" style="font-size:10px">Consumible</span>';
     const name = q ? t.nombre.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark style="background:var(--green-bg);color:var(--green-text);border-radius:2px;padding:0 1px">${m}</mark>`) : t.nombre;
-    return `<div class="item-drop-row${noStock?' no-stock':''}" onclick="${noStock?'toast(\'Sin stock disponible\',\'error\')':'selCtcItem('+idx+','+t.id+')'}">
-      <div><div class="item-drop-name">${name}</div>
-        <div class="item-drop-meta">Stock: ${stk} ${t.unidad||''}${noStock?' · Sin stock':''}</div>
+    const fotoEl = t.foto ? `<img src="${t.foto}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0">` : `<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px">${t.tipo==='activo'?'📦':'🏷'}</div>`;
+    return `<div class="item-drop-row${noStock?' no-stock':''}" onclick="${noStock?'toast(\'Sin stock disponible\',\'error\')':'selCtcItem('+idx+','+t.id+')'}" style="display:flex;align-items:center;gap:10px;padding:9px 12px">
+      ${fotoEl}
+      <div style="flex:1"><div class="item-drop-name">${name}</div>
+        <div class="item-drop-meta">Stock: <strong style="color:${noStock?'var(--red-text)':'var(--green-text)'}">${stk}</strong> ${t.unidad||''}${noStock?' · Sin stock':''}</div>
       </div>${badge}
     </div>`;
   }).join('') : '<div style="padding:12px;text-align:center;color:var(--text2);font-size:13px">Sin resultados</div>';
