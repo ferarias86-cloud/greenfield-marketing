@@ -1521,7 +1521,9 @@ async function loadAll(){
       t.abrev=t.abrev||'';
       return t;
     });
-    // Normalize activos fields
+    // Preload tipo fotos
+tipos.forEach(t=>{ if(t.foto){ const img=new Image(); img.src=t.foto; } });
+// Normalize activos fields
     activos=activos.map(a=>{
       a.tipoId=a.tipo_id;
       a.estadoOp=a.estado_op||'operativo';
@@ -3370,7 +3372,7 @@ function renderCtcLineas(){
         ${ctcLineas.length>1?`<button onclick="removeCtcLinea(${i})" style="border:none;background:none;cursor:pointer;color:var(--text2);font-size:16px">✕</button>`:''}
       </div>
       ${t ? `<div class="item-selected-chip">
-        ${t.foto?`<img src="${t.foto}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0">`:`<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px">${t.tipo==='activo'?'📦':'🏷'}</div>`}
+        ${t.foto?`<img src="${t.foto}" loading="lazy" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--surface2)">`:`<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px">${t.tipo==='activo'?'📦':'🏷'}</div>`}
         <div class="chip-name">${t.nombre}</div>
         ${badge}
         <button class="chip-remove" onclick="ctcLineas[${i}].tipoId='';renderCtcLineas()">✕</button>
@@ -3405,7 +3407,7 @@ function showItemDropdown(idx, query, inputEl){
     const noStock = stk <= 0;
     const badge = t.tipo==='activo'?'<span class="badge bg-blue" style="font-size:10px">Activo</span>':'<span class="badge bg-amber" style="font-size:10px">Consumible</span>';
     const name = q ? t.nombre.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark style="background:var(--green-bg);color:var(--green-text);border-radius:2px;padding:0 1px">${m}</mark>`) : t.nombre;
-    const fotoEl = t.foto ? `<img src="${t.foto}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0">` : `<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px">${t.tipo==='activo'?'📦':'🏷'}</div>`;
+    const fotoEl = t.foto ? `<img src="${t.foto}" loading="lazy" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--surface2)" onerror="this.style.display='none'">` : `<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px">${t.tipo==='activo'?'📦':'🏷'}</div>`;
     return `<div class="item-drop-row${noStock?' no-stock':''}" onclick="${noStock?'toast(\'Sin stock disponible\',\'error\')':'selCtcItem('+idx+','+t.id+')'}" style="display:flex;align-items:center;gap:10px;padding:9px 12px">
       ${fotoEl}
       <div style="flex:1"><div class="item-drop-name">${name}</div>
@@ -3439,6 +3441,9 @@ function volverDesdePresupuesto(){
   document.getElementById('navEventos')?.classList.add('active');
 }
 
+const PRESUP_CATS=[{key:'lugar',label:'1. Lugar y Servicios'},{key:'catering',label:'2. Catering'},{key:'decoracion',label:'3. Decoracion y Ambientacion'},{key:'souvenirs',label:'4. Souvenirs'},{key:'pop',label:'5. POP'},{key:'otros',label:'6. Otros'}];
+const CATERING_BASE=[{desc:'Carne res',kg_persona:0.35,precio_unit:95},{desc:'Chorizos',kg_persona:0.1,precio_unit:56},{desc:'Pan',kg_persona:0.8,precio_unit:1},{desc:'Gaseosas x 250ml',kg_persona:0.75,precio_unit:3},{desc:'Agua x 250ml',kg_persona:0.5,precio_unit:3},{desc:'Cerveza',kg_persona:3,precio_unit:7},{desc:'Carbon',kg_persona:null,precio_unit:20},{desc:'Bolsas basura',kg_persona:null,precio_unit:9.9},{desc:'Platos desechables',kg_persona:null,precio_unit:8},{desc:'Cubiertos desechables',kg_persona:null,precio_unit:6},{desc:'Vasos 100un',kg_persona:2,precio_unit:19},{desc:'Servilletas 100un',kg_persona:5,precio_unit:4.5}];
+let _presupEventoId=null,_presupId=null,_presupItems=[],_presupData=null,_presupCatActiva='lugar',_presupCateringTipo='externo';
 async function abrirPresupuesto(evId){
   _presupEventoId = evId;
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
