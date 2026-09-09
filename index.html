@@ -246,6 +246,22 @@ img.zoomable{cursor:zoom-in}
 .ev-chip-corporativo{background:#E3F2FD;color:#1565C0}
 .ev-chip-sin_evento{background:#ECEFF1;color:#546E7A}
 .ev-more{font-size:10px;color:var(--text2);cursor:pointer;padding:1px 4px}
+/* ITEM SEARCH SELECTOR */
+.item-search-wrap{position:relative}
+.item-search-input{width:100%;padding:9px 12px 9px 34px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--surface);color:var(--text);transition:border-color .2s}
+.item-search-input:focus{outline:none;border-color:var(--accent)}
+.item-search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text2);font-size:14px;pointer-events:none}
+.item-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);z-index:999;max-height:220px;overflow-y:auto}
+.item-drop-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .1s}
+.item-drop-row:last-child{border-bottom:none}
+.item-drop-row:hover{background:var(--surface2)}
+.item-drop-row.no-stock{opacity:.5;cursor:not-allowed}
+.item-drop-name{font-size:13px;font-weight:500}
+.item-drop-meta{font-size:11px;color:var(--text2);margin-top:1px}
+.item-selected-chip{display:flex;align-items:center;gap:8px;background:var(--green-bg);border:1.5px solid var(--green-border,#A5D6A7);border-radius:8px;padding:8px 12px;margin-bottom:8px}
+.item-selected-chip .chip-name{flex:1;font-size:13px;font-weight:600}
+.item-selected-chip .chip-remove{border:none;background:none;cursor:pointer;color:var(--text2);font-size:15px;padding:0 4px;border-radius:4px}
+.item-selected-chip .chip-remove:hover{color:var(--red)}
 /* SOLICITUDES */
 .sol-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:12px;transition:box-shadow .15s}
 .sol-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.08)}
@@ -444,6 +460,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
             <button onclick="calNext()" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:16px">›</button>
           </div>
           <button onclick="calToday()" style="padding:5px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);font-size:12px;cursor:pointer">Hoy</button>
+          <button onclick="abrirModalEvento()" style="padding:5px 14px;border-radius:8px;background:var(--accent);color:#fff;border:none;font-size:12px;font-weight:600;cursor:pointer">+ Nuevo evento</button>
         </div>
       </div>
 
@@ -3342,136 +3359,71 @@ function addCtcLinea(){
 }
 function delCtcLinea(i){if(ctcLineas.length>1){ctcLineas.splice(i,1);renderCtcLineas();}}
 function renderCtcLineas(){
-  const all=tipos.map(t=>`<option value="${t.id}">[${t.tipo==='activo'?'Equipo':'Consumible'}] ${t.nombre}</option>`).join('');
-  document.getElementById('ctcLineasContainer').innerHTML=ctcLineas.map((l,i)=>`
-    <div class="iline">
-      <div class="iline-hdr">
-        <span class="iln">Material ${i+1}</span>
-        ${ctcLineas.length>1?`<button class="ilr" onclick="delCtcLinea(${i})">×</button>`:''}
+  const cont = document.getElementById('ctcLineasContainer');
+  if(!cont) return;
+  cont.innerHTML = ctcLineas.map((l,i) => {
+    const t = l.tipoId ? gTipo(l.tipoId) : null;
+    const badge = t ? (t.tipo==='activo'?'<span class="badge bg-blue" style="font-size:10px">Activo</span>':'<span class="badge bg-amber" style="font-size:10px">Consumible</span>') : '';
+    return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2)">Material ${i+1}</div>
+        ${ctcLineas.length>1?`<button onclick="removeCtcLinea(${i})" style="border:none;background:none;cursor:pointer;color:var(--text2);font-size:16px">✕</button>`:''}
       </div>
-      <div class="fg">
-        <div class="full"><label class="req">Ítem</label>
-          <select id="ctcTipo_${i}" onchange="ctcLineas[${i}].tipoId=parseInt(this.value)||''">
-            <option value="">Seleccionar ítem...</option>${all}
-          </select>
+      ${t ? `<div class="item-selected-chip">
+        <div class="chip-name">${t.nombre}</div>
+        ${badge}
+        <button class="chip-remove" onclick="ctcLineas[${i}].tipoId='';renderCtcLineas()">✕</button>
+      </div>` : `<div class="item-search-wrap" style="margin-bottom:8px">
+        <span class="item-search-icon">🔍</span>
+        <input class="item-search-input" type="text" placeholder="Escribir nombre del item..."
+          oninput="showItemDropdown(${i},this.value,this)"
+          onfocus="showItemDropdown(${i},this.value,this)"
+          onblur="setTimeout(()=>hideItemDropdown(${i}),200)"
+          id="ctcItemSearch${i}">
+        <div class="item-dropdown" id="ctcItemDrop${i}" style="display:none"></div>
+      </div>`}
+      <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;margin-top:6px">
+        <div><label style="font-size:11px;font-weight:500;color:var(--text2);display:block;margin-bottom:3px">Cantidad *</label>
+          <input type="number" min="1" value="${l.cantidad||1}" onchange="ctcLineas[${i}].cantidad=parseInt(this.value)||1" style="padding:7px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px;width:100%">
         </div>
-        <div><label class="req">Cantidad</label>
-          <input type="number" min="1" value="${l.cantidad}" id="ctcCant_${i}"
-            oninput="ctcLineas[${i}].cantidad=parseInt(this.value)||1">
-        </div>
-        <div><label>Detalle / Especificación</label>
-          <input type="text" value="${l.detalle}" placeholder="Opcional..."
-            oninput="ctcLineas[${i}].detalle=this.value">
+        <div><label style="font-size:11px;font-weight:500;color:var(--text2);display:block;margin-bottom:3px">Detalle / Especificacion</label>
+          <input type="text" value="${l.detalle||''}" placeholder="Opcional..." onchange="ctcLineas[${i}].detalle=this.value" style="padding:7px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px;width:100%">
         </div>
       </div>
-    </div>`).join('');
-  ctcLineas.forEach((l,i)=>{const s=document.getElementById('ctcTipo_'+i);if(s&&l.tipoId)s.value=l.tipoId;});
+    </div>`;
+  }).join('');
 }
 
-async function enviarSolicitudCtc(){
-  const tipoEv=document.getElementById('ctcTipoEvento').value;
-  let nombreEv=document.getElementById('ctcNombreEvento').value.trim();
-  let lugar=document.getElementById('ctcLugar').value.trim();
-  const evId=document.getElementById('ctcEventoId')?.value;
-  const fechaEnt=document.getElementById('ctcFechaEntrega').value;
-  // If creating new demo event, save it first
-  if(tipoEv==='demostrativo' && !evId && nombreEv && lugar){
-    try{
-      const zona=document.getElementById('ctcZona')?.value||'';
-      const nuevoEv=await sbInsert('eventos',{nombre:nombreEv,tipo:'demostrativo',
-        responsable:_usuariosCache[currentUser]?.nombre||currentUser,
-        fecha_inicio:fechaEnt,lugar,zona,estado:'planificado',creado_por:currentUser});
-      eventos_db.unshift(nuevoEv);
-    }catch(e){console.warn('evento create:',e);}
-  } else if(evId){
-    const ev=eventos_db.find(x=>x.id===parseInt(evId));
-    if(ev){nombreEv=ev.nombre;lugar=ev.lugar||'';}
-  }
-  const horaEnt=document.getElementById('ctcHoraEntrega').value;
-  const fechaDev=document.getElementById('ctcFechaDevolucion').value;
-  const horaDev=document.getElementById('ctcHoraDevolucion').value;
-  const personas=document.getElementById('ctcPersonas')?.value||'';
-  const obs=document.getElementById('ctcObs').value.trim();
-  if(!tipoEv){toast('Selecciona el tipo de evento','error');return;}
-  // Handle sin_evento
-  if(tipoEv==='sin_evento'){
-    const desc=document.getElementById('ctcDescActividad')?.value.trim();
-    const lugarSE=document.getElementById('ctcLugarSinEvento')?.value.trim();
-    if(!desc){toast('Describe la actividad','error');return;}
-    if(!lugarSE){toast('El lugar es obligatorio','error');return;}
-    document.getElementById('ctcNombreEvento').value=desc;
-    document.getElementById('ctcLugar').value=lugarSE;
-  }
-  const evSelVal=document.getElementById('ctcEventoSel')?.value;
-  const evIdVal=document.getElementById('ctcEventoId')?.value;
-  const nuevoCamposVisible=document.getElementById('ctcNuevoDemoFields')?.style.display!=='none';
-  if(tipoEv!=='sin_evento'&&!evIdVal&&!nuevoCamposVisible&&evSelVal===''){toast('Selecciona un evento de la lista','error');return;}
-  if(nuevoCamposVisible&&!nombreEv){toast('Escribe el nombre del día de campo','error');return;}
-  if(nuevoCamposVisible&&!lugar){toast('Escribe el lugar del evento','error');return;}
-  if(!fechaEnt){toast('La fecha de entrega es obligatoria','error');return;}
-  if(ctcLineas.length===0||ctcLineas.every(l=>!l.tipoId)){toast('Agrega al menos un ítem','error');return;}
-  const lineasValidas=ctcLineas.filter(l=>l.tipoId);
-  if(!lineasValidas.length){toast('Selecciona al menos un ítem','error');return;}
-  showLoading('Enviando solicitud...');
-  try{
-    const sol=await sbInsert('solicitudes',{
-      ctc_email:currentUser,ctc_nombre:_usuariosCache[currentUser]?.nombre||currentUser,
-      tipo_evento:tipoEv,lugar_evento:lugar,fecha_entrega:fechaEnt,hora_entrega:horaEnt,
-      fecha_devolucion:fechaDev||null,hora_devolucion:horaDev||null,
-      nombre_evento:nombreEv||null,cantidad_personas:parseInt(personas)||null,
-      observaciones:obs||null,estado:'pendiente'
-    });
-    for(const l of lineasValidas){
-      const ld=await sbInsert('solicitudes_lineas',{solicitud_id:sol.id,tipo_id:l.tipoId,
-        cantidad:l.cantidad,detalle:l.detalle||null});
-      solicitudes_lineas_db.push(ld);
-    }
-    sol.lineas=solicitudes_lineas_db.filter(l=>l.solicitud_id===sol.id);
-    solicitudes_db.unshift(sol);
-    toast('Solicitud enviada correctamente','success');
-    // Reset form
-    ['ctcTipoEvento','ctcNombreEvento','ctcLugar','ctcFechaEntrega','ctcHoraEntrega',
-     'ctcFechaDevolucion','ctcHoraDevolucion','ctcPersonas','ctcObs'].forEach(id=>{
-      const el=document.getElementById(id);if(el)el.value='';
-    });
-    ctcLineas=[{tipoId:'',cantidad:1,detalle:''}];
-    renderCtcLineas();renderMisSolicitudes();
-  }catch(err){toast('Error: '+err.message,'error');console.error(err);}
-  finally{hideLoading();}
+function showItemDropdown(idx, query, inputEl){
+  const drop = document.getElementById('ctcItemDrop'+idx);
+  if(!drop) return;
+  const q = (query||'').toLowerCase().trim();
+  let results = q ? tipos.filter(t=>t.nombre.toLowerCase().includes(q)) : tipos.slice(0,12);
+  drop.innerHTML = results.length ? results.map(t=>{
+    const stk = t.tipo==='activo' ? activosDisponibles(t.id).length : getStockConsumible(t.id);
+    const noStock = stk <= 0;
+    const badge = t.tipo==='activo'?'<span class="badge bg-blue" style="font-size:10px">Activo</span>':'<span class="badge bg-amber" style="font-size:10px">Consumible</span>';
+    const name = q ? t.nombre.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark style="background:var(--green-bg);color:var(--green-text);border-radius:2px;padding:0 1px">${m}</mark>`) : t.nombre;
+    return `<div class="item-drop-row${noStock?' no-stock':''}" onclick="${noStock?'toast(\'Sin stock disponible\',\'error\')':'selCtcItem('+idx+','+t.id+')'}">
+      <div><div class="item-drop-name">${name}</div>
+        <div class="item-drop-meta">Stock: ${stk} ${t.unidad||''}${noStock?' · Sin stock':''}</div>
+      </div>${badge}
+    </div>`;
+  }).join('') : '<div style="padding:12px;text-align:center;color:var(--text2);font-size:13px">Sin resultados</div>';
+  drop.style.display = '';
 }
 
+function hideItemDropdown(idx){
+  const drop = document.getElementById('ctcItemDrop'+idx);
+  if(drop) drop.style.display = 'none';
+}
 
-// ── PRESUPUESTO ───────────────────────────────────────────────────────────────
-let _presupEventoId = null;
-let _presupId = null;
-let _presupItems = [];
-let _presupData = null;
-let _presupCatActiva = 'lugar';
-let _presupCateringTipo = 'externo';
+function selCtcItem(idx, tipoId){
+  ctcLineas[idx].tipoId = tipoId;
+  hideItemDropdown(idx);
+  renderCtcLineas();
+}
 
-const PRESUP_CATS = [
-  {key:'lugar', label:'1. Lugar y Servicios'},
-  {key:'catering', label:'2. Catering'},
-  {key:'decoracion', label:'3. Decoracion y Ambientacion'},
-  {key:'souvenirs', label:'4. Souvenirs'},
-  {key:'pop', label:'5. POP'},
-  {key:'otros', label:'6. Otros'}
-];
-
-const CATERING_BASE = [
-  {desc:'Carne res',kg_persona:0.35,precio_unit:95,unidad:'Bs/kg'},
-  {desc:'Chorizos',kg_persona:0.1,precio_unit:56,unidad:'Bs/kg'},
-  {desc:'Pan',kg_persona:0.8,precio_unit:1,unidad:'unidad'},
-  {desc:'Gaseosas x 250ml',kg_persona:0.75,precio_unit:3,unidad:'unidad'},
-  {desc:'Agua x 250ml',kg_persona:0.5,precio_unit:3,unidad:'unidad'},
-  {desc:'Cerveza',kg_persona:3,precio_unit:7,unidad:'unidad'},
-  {desc:'Carbon',kg_persona:null,precio_unit:20,unidad:'bolsa'},
-  {desc:'Bolsas basura 60x63',kg_persona:null,precio_unit:9.9,unidad:'unidad'},
-  {desc:'Platos desechables (10 un)',kg_persona:null,precio_unit:8,unidad:'paquete'},
-  {desc:'Cubiertos desechables',kg_persona:null,precio_unit:6,unidad:'paquete'},
-  {desc:'Vasos desechables 100un',kg_persona:2,precio_unit:19,unidad:'paquete'},
-  {desc:'Servilletas (100 un)',kg_persona:5,precio_unit:4.5,unidad:'paquete'},
-];
 
 function volverDesdeReporte(){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -3754,17 +3706,20 @@ function renderCateringPropio(items, personas){
 }
 
 function renderCateringExterno(items){
-  const totalSub = items.filter(i=>i.aprobado!==false).reduce((s,i)=>s+(i.cantidad||1)*(i.precio_unit||0),0);
+  const personas = _presupData?.personas || 0;
+  const totalSub = items.filter(i=>i.aprobado!==false).reduce((s,i)=>s+(personas)*(i.precio_unit||0),0);
   const totalAnt = items.filter(i=>i.aprobado!==false).reduce((s,i)=>s+(i.anticipo||0),0);
   return `
-    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:700px">
+    <div style="padding:10px 16px;font-size:12px;color:var(--text2);background:var(--surface2);border-bottom:1px solid var(--border)">
+      Personas del evento: <strong style="color:var(--accent)">${personas}</strong> · El precio es por persona e incluye todo el servicio
+    </div>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:600px">
       <thead><tr style="background:var(--surface2)">
         <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:50px">Apro.</th>
-        <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Descripcion</th>
+        <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Descripcion del servicio</th>
         <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Proveedor</th>
-        <th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:80px">Personas</th>
-        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:100px">P.x persona (Bs.)</th>
-        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Subtotal</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:110px">Bs. x persona</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Total (Bs.)</th>
         <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Anticipo</th>
         <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:80px">Saldo</th>
         <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Estado</th>
@@ -3779,9 +3734,8 @@ function renderCateringExterno(items){
             <td style="padding:7px 10px"><button onclick="toggleAprobado(${it.id})" style="border:none;background:none;cursor:pointer;font-size:12px;font-weight:700;color:${apro?'var(--green-text)':'var(--text2)'}">${apro?'✓ SI':'✗ NO'}</button></td>
             <td style="padding:7px 10px"><input value="${it.descripcion||''}" onblur="updateItem(${it.id},'descripcion',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;font-weight:${apro?'600':'400'}" placeholder="Ej: Buffet completo por persona"></td>
             <td style="padding:7px 10px"><input value="${it.proveedor||''}" onblur="updateItem(${it.id},'proveedor',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;color:var(--text2)" placeholder="Proveedor..."></td>
-            <td style="padding:7px 10px;text-align:center"><input type="number" value="${it.cantidad||1}" onblur="updateItemNum(${it.id},'cantidad',this.value)" style="width:65px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:center"></td>
-            <td style="padding:7px 10px;text-align:right"><input type="number" value="${it.precio_unit||0}" onblur="updateItemNum(${it.id},'precio_unit',this.value)" style="width:85px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>
-            <td style="padding:7px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.${fmt(sub)}</td>
+            <td style="padding:7px 10px;text-align:right"><input type="number" value="${it.precio_unit||0}" onblur="updateItemNum(${it.id},'precio_unit',this.value)" style="width:95px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>
+            <td style="padding:7px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.${fmt(personas*(it.precio_unit||0))}</td>
             <td style="padding:7px 10px;text-align:right"><input type="number" value="${it.anticipo||0}" onblur="updateItemNum(${it.id},'anticipo',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right;color:var(--amber)"></td>
             <td style="padding:7px 10px;text-align:right;font-weight:600;color:var(--red)">Bs.${fmt(saldo)}</td>
             <td style="padding:7px 10px">
@@ -3882,7 +3836,7 @@ async function cambiarEstadoPresupuesto(estado){
 }
 
 function exportarPresupuestoPDF(){
-  toast('Exportar PDF en desarrollo','info');
+  window.print();
 }
 
 
@@ -4126,6 +4080,16 @@ function setCalView(v){
   renderCalendario();
 }
 
+function crearEventoEnDia(dateStr){
+  if(!puedeCrearEventos()){toast('No tienes permiso para crear eventos','error');return;}
+  abrirModalEvento();
+  setTimeout(()=>{
+    const fi=document.getElementById('evFechaInicio');
+    if(fi)fi.value=dateStr;
+    const ff=document.getElementById('evFechaFin');
+    if(ff)ff.value=dateStr;
+  },100);
+}
 function calPrev(){ if(_calMonth===0){_calMonth=11;_calYear--;}else{_calMonth--;} renderCalendario(); }
 function calNext(){ if(_calMonth===11){_calMonth=0;_calYear++;}else{_calMonth++;} renderCalendario(); }
 function calToday(){ _calYear=new Date().getFullYear(); _calMonth=new Date().getMonth(); renderCalendario(); }
@@ -4172,8 +4136,8 @@ function renderCalMes(){
     const evs = getEvForDay(ds);
     const showEvs = evs.slice(0,3);
     const more = evs.length-3;
-    html += `<div class="cal-cell${isToday?' cal-day-today':''}">
-      <div class="cal-day-num">${d}</div>
+    html += `<div class="cal-cell${isToday?' cal-day-today':''}" ondblclick="crearEventoEnDia('${ds}')">
+      <div class="cal-day-num" onclick="crearEventoEnDia('${ds}')" style="cursor:pointer" title="Crear evento en este dia">${d}</div>
       ${showEvs.map(e=>`<span class="ev-chip ${EV_CHIP_CLASS[e.tipo]||'ev-chip-sin_evento'}" onclick="verDetalleEvento(${e.id})" title="${e.nombre}">${e.nombre}</span>`).join('')}
       ${more>0?`<div class="ev-more">+${more} más</div>`:''}
     </div>`;
@@ -4676,7 +4640,16 @@ function imprimirContabilidad(){
   const c=contActiveTab===1?document.getElementById('contMovContent').innerHTML:document.getElementById('contSaldoContent').innerHTML;
   if(!c||c.trim()===''){toast('Genera el reporte primero','error');return}
   const w=window.open('','_blank','width=900,height=1000');
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Contabilidad</title><style>body{font-family:Arial,sans-serif;padding:48px;color:#111;font-size:12px}h1{color:#1D9E75;font-size:18px}table{width:100%;border-collapse:collapse;margin:0 0 4px}th{background:#f5f5f3;padding:6px 10px;text-align:left;font-size:10px;text-transform:uppercase;border-bottom:1px solid #ddd}td{padding:6px 10px;border-bottom:1px solid #eee}.card{border:1px solid #ddd;border-radius:8px;overflow:hidden;margin-bottom:14px}.badge,.code,.eop{display:inline-block;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;border:1px solid #ccc}.metric{display:inline-block;background:#f8f8f6;border-radius:6px;padding:10px 14px;margin:0 6px 10px 0;min-width:160px;vertical-align:top;border-left:3px solid #1D9E75}.ml{font-size:10px;color:#666;margin-bottom:3px}.mv{font-size:15px;font-weight:700}</style></head><body><h1>Greenfield — Reporte de Contabilidad</h1><p style="color:#888;font-size:11px;margin-bottom:20px">Generado: ${new Date().toLocaleDateString('es-BO',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}</p>${c}</body></html>`);
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Contabilidad</title><style>body{font-family:Arial,sans-serif;padding:48px;color:#111;font-size:12px}h1{color:#1D9E75;font-size:18px}table{width:100%;border-collapse:collapse;margin:0 0 4px}th{background:#f5f5f3;padding:6px 10px;text-align:left;font-size:10px;text-transform:uppercase;border-bottom:1px solid #ddd}td{padding:6px 10px;border-bottom:1px solid #eee}.card{border:1px solid #ddd;border-radius:8px;overflow:hidden;margin-bottom:14px}.badge,.code,.eop{display:inline-block;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;border:1px solid #ccc}.metric{display:inline-block;background:#f8f8f6;border-radius:6px;padding:10px 14px;margin:0 6px 10px 0;min-width:160px;vertical-align:top;border-left:3px solid #1D9E75}.ml{font-size:10px;color:#666;margin-bottom:3px}.mv{font-size:15px;font-weight:700}
+@media print {
+  .nav-bar, .sh button, .btn, .add-row, select, input[type=number], input[type=text], input[type=date], .modal-overlay, #loadingScreen, #toastEl, #lightboxOverlay, #installBanner { display: none !important; }
+  .page { display: block !important; }
+  .page:not(.active) { display: none !important; }
+  body { background: #fff; }
+  .card { border: 1px solid #e0e0e0; break-inside: avoid; }
+  table { font-size: 11px; }
+}
+</style></head><body><h1>Greenfield — Reporte de Contabilidad</h1><p style="color:#888;font-size:11px;margin-bottom:20px">Generado: ${new Date().toLocaleDateString('es-BO',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}</p>${c}</body></html>`);
   w.document.close();w.focus();setTimeout(()=>w.print(),400);
 }
 
