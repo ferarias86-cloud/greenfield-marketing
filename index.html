@@ -229,6 +229,23 @@ tr:hover td{background:var(--surface2)}
 .lightbox-overlay img{max-width:90vw;max-height:90vh;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,.5)}
 .lightbox-close{position:absolute;top:16px;right:24px;color:#fff;font-size:32px;cursor:pointer;line-height:1}
 img.zoomable{cursor:zoom-in}
+/* CALENDARIO */
+.cal-dow-header{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--border)}
+.cal-dow{padding:8px;text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2)}
+.cal-body-grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.cal-cell{min-height:100px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:5px;vertical-align:top;position:relative}
+.cal-cell:nth-child(7n){border-right:none}
+.cal-day-num{font-size:12px;font-weight:600;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%;margin-bottom:3px}
+.cal-day-today .cal-day-num{background:var(--accent);color:#fff}
+.cal-day-other .cal-day-num{color:var(--border)}
+.ev-chip{border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;display:block}
+.ev-chip:hover{opacity:.8}
+.ev-chip-demo{background:#F3E5F5;color:#6A1B9A}
+.ev-chip-transferencia{background:#FFF3E0;color:#E65100}
+.ev-chip-masivo{background:#E8F5E9;color:#2E7D32}
+.ev-chip-corporativo{background:#E3F2FD;color:#1565C0}
+.ev-chip-sin_evento{background:#ECEFF1;color:#546E7A}
+.ev-more{font-size:10px;color:var(--text2);cursor:pointer;padding:1px 4px}
 /* SOLICITUDES */
 .sol-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:12px;transition:box-shadow .15s}
 .sol-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.08)}
@@ -329,6 +346,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <button class="nav-btn" onclick="showPage('activos',this)">Activos</button>
     <button class="nav-btn" onclick="showPage('consumibles',this)">Consumibles</button>
     <button class="nav-btn" id="navEventos" onclick="showPage('eventos',this)">Eventos</button>
+    <button class="nav-btn" id="navCalendario" onclick="showPage('calendario',this)">Calendario</button>
     <button class="nav-btn" onclick="showPage('entradas',this)">Entradas</button>
     <button class="nav-btn" onclick="showPage('salidas',this)">Salidas / Órdenes</button>
     <button class="nav-btn" onclick="showPage('contabilidad',this)">Inventario</button>
@@ -411,11 +429,68 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     </div>
 
     
+    <!-- CALENDARIO -->
+    <div class="page" id="page-calendario">
+      <div class="sh">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div class="sh-title">Calendario de eventos</div>
+          <div style="display:flex;gap:2px;background:var(--surface2);border-radius:8px;padding:3px">
+            <button id="calViewMes" onclick="setCalView('mes')" style="padding:5px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer">Mes</button>
+            <button id="calViewLista" onclick="setCalView('lista')" style="padding:5px 14px;border-radius:6px;border:none;background:transparent;color:var(--text2);font-size:12px;font-weight:500;cursor:pointer">Lista</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button onclick="calPrev()" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:16px">‹</button>
+            <div id="calMonthTitle" style="font-size:14px;font-weight:600;min-width:150px;text-align:center"></div>
+            <button onclick="calNext()" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-size:16px">›</button>
+          </div>
+          <button onclick="calToday()" style="padding:5px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);font-size:12px;cursor:pointer">Hoy</button>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div style="display:flex;gap:16px;flex-wrap:wrap;padding:8px 0 12px;font-size:12px">
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#9C27B0;display:inline-block"></span>Día de campo</span>
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#F57C00;display:inline-block"></span>Transferencia</span>
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#2E7D32;display:inline-block"></span>Evento masivo</span>
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#1565C0;display:inline-block"></span>Corporativo</span>
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#546E7A;display:inline-block"></span>Sin evento</span>
+      </div>
+
+      <!-- Calendar views -->
+      <div id="calViewMesContainer" class="card" style="padding:0;overflow:hidden"></div>
+      <div id="calViewListaContainer" style="display:none"></div>
+    </div>
+
+    <!-- REPORTE EVENTO -->
+    <div class="page" id="page-reporte-evento">
+      <div class="sh">
+        <button class="btn" onclick="volverDesdeReporte()">← Volver al evento</button>
+      </div>
+      <div id="reporteEventoContent"></div>
+    </div>
+
+    <!-- PRESUPUESTO EVENTO -->
+    <div class="page" id="page-presupuesto">
+      <div class="sh">
+        <button class="btn" id="btnVolverPresup" onclick="volverDesdePresupuesto()">← Volver al evento</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="exportarPresupuestoPDF()">📄 PDF</button>
+          <button class="btn btn-amber" id="btnEnviarRevision" onclick="cambiarEstadoPresupuesto('revision')">Enviar a revisión</button>
+          <button class="btn btn-primary" id="btnAprobarPresup" onclick="cambiarEstadoPresupuesto('aprobado')">✓ Aprobado</button>
+        </div>
+      </div>
+      <div id="presupuestoContent"></div>
+    </div>
+
     <!-- DETALLE EVENTO -->
     <div class="page" id="page-detalle-evento">
       <div class="sh">
         <button class="btn" onclick="showPage('eventos',document.getElementById('navEventos'))">← Volver a Eventos</button>
-        <button class="btn btn-primary" id="btnEditarEvento" onclick="editarEventoDetalle()">Editar evento</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="abrirPresupuesto(_eventoDetalleId)">📊 Presupuesto</button>
+          <button class="btn" onclick="verReporteEvento(_eventoDetalleId)">📋 Reporte</button>
+          <button class="btn btn-primary" id="btnEditarEvento" onclick="editarEventoDetalle()">Editar evento</button>
+        </div>
       </div>
       <div id="detalleEventoContent"></div>
     </div>
@@ -1589,7 +1664,10 @@ function showPage(id,btn){
     ]).then(()=>{renderUsuarios();renderRoles();});
   }
   if(id==='eventos')renderEventos();
+  if(id==='calendario')renderCalendario();
   if(id==='detalle-evento'){};
+  if(id==='presupuesto'){};
+  if(id==='reporte-evento'){};
   if(id==='entradas')renderEntradas();
   if(id==='salidas')renderSalidas();
   if(id==='activos')renderActivos();
@@ -3362,7 +3440,796 @@ async function enviarSolicitudCtc(){
   finally{hideLoading();}
 }
 
-// ── EVENTOS ──────────────────────────────────────────────────────────────────
+
+// ── PRESUPUESTO ───────────────────────────────────────────────────────────────
+let _presupEventoId = null;
+let _presupId = null;
+let _presupItems = [];
+let _presupData = null;
+let _presupCatActiva = 'lugar';
+let _presupCateringTipo = 'externo';
+
+const PRESUP_CATS = [
+  {key:'lugar', label:'1. Lugar y Servicios'},
+  {key:'catering', label:'2. Catering'},
+  {key:'decoracion', label:'3. Decoracion y Ambientacion'},
+  {key:'souvenirs', label:'4. Souvenirs'},
+  {key:'pop', label:'5. POP'},
+  {key:'otros', label:'6. Otros'}
+];
+
+const CATERING_BASE = [
+  {desc:'Carne res',kg_persona:0.35,precio_unit:95,unidad:'Bs/kg'},
+  {desc:'Chorizos',kg_persona:0.1,precio_unit:56,unidad:'Bs/kg'},
+  {desc:'Pan',kg_persona:0.8,precio_unit:1,unidad:'unidad'},
+  {desc:'Gaseosas x 250ml',kg_persona:0.75,precio_unit:3,unidad:'unidad'},
+  {desc:'Agua x 250ml',kg_persona:0.5,precio_unit:3,unidad:'unidad'},
+  {desc:'Cerveza',kg_persona:3,precio_unit:7,unidad:'unidad'},
+  {desc:'Carbon',kg_persona:null,precio_unit:20,unidad:'bolsa'},
+  {desc:'Bolsas basura 60x63',kg_persona:null,precio_unit:9.9,unidad:'unidad'},
+  {desc:'Platos desechables (10 un)',kg_persona:null,precio_unit:8,unidad:'paquete'},
+  {desc:'Cubiertos desechables',kg_persona:null,precio_unit:6,unidad:'paquete'},
+  {desc:'Vasos desechables 100un',kg_persona:2,precio_unit:19,unidad:'paquete'},
+  {desc:'Servilletas (100 un)',kg_persona:5,precio_unit:4.5,unidad:'paquete'},
+];
+
+function volverDesdeReporte(){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-detalle-evento').classList.add('active');
+  document.getElementById('navEventos')?.classList.add('active');
+}
+function volverDesdePresupuesto(){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-detalle-evento').classList.add('active');
+  document.getElementById('navEventos')?.classList.add('active');
+}
+
+async function abrirPresupuesto(evId){
+  _presupEventoId = evId;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-presupuesto').classList.add('active');
+  document.getElementById('navEventos')?.classList.add('active');
+  showLoading('Cargando presupuesto...');
+  try {
+    // Load presupuesto
+    const {data:pArr} = await db.from('presupuestos').select('*').eq('evento_id', evId).limit(1);
+    if(pArr && pArr.length > 0){
+      _presupData = pArr[0];
+      _presupId = _presupData.id;
+      _presupCateringTipo = _presupData.catering_tipo||'externo';
+      const {data:items} = await db.from('presupuesto_items').select('*').eq('presupuesto_id', _presupId).order('id');
+      _presupItems = items || [];
+    } else {
+      // Create new presupuesto
+      const ev = eventos_db.find(e=>e.id===evId);
+      const {data:nuevo} = await db.from('presupuestos').insert({evento_id:evId, estado:'borrador', personas:ev?.personas||0, creado_por:currentUser}).select().single();
+      _presupData = nuevo;
+      _presupId = nuevo.id;
+      _presupItems = [];
+      _presupCateringTipo = 'externo';
+    }
+    renderPresupuesto();
+  } catch(e){ toast('Error cargando presupuesto: '+e.message,'error'); }
+  finally { hideLoading(); }
+}
+
+function renderPresupuesto(){
+  const ev = eventos_db.find(e=>e.id===_presupEventoId);
+  if(!ev) return;
+  const cont = document.getElementById('presupuestoContent');
+  if(!cont) return;
+
+  // Calculate totals
+  const totales = {};
+  let totalAprobado = 0, totalAnticipo = 0;
+  PRESUP_CATS.forEach(c => {
+    const items = _presupItems.filter(i=>i.categoria===c.key && i.aprobado!==false);
+    const sub = items.reduce((s,i)=>{
+      const qty = (i.cantidad||1)*(i.dias||1)*(i.precio_unit||0);
+      return s + qty;
+    },0);
+    const ant = items.reduce((s,i)=>s+(i.anticipo||0),0);
+    totales[c.key] = {sub, ant, saldo: sub-ant};
+    totalAprobado += sub;
+    totalAnticipo += ant;
+  });
+  const personas = _presupData?.personas || ev.personas || 0;
+  const ppPersona = personas > 0 ? (totalAprobado/personas).toFixed(0) : '—';
+
+  const estadoLabel = {borrador:'Borrador',revision:'En revision',aprobado:'Aprobado'}[_presupData?.estado]||'Borrador';
+  const estadoColor = {borrador:'bg-gray',revision:'bg-amber',aprobado:'bg-green'}[_presupData?.estado]||'bg-gray';
+
+  cont.innerHTML = `
+    <!-- Header -->
+    <div class="card" style="margin-bottom:12px">
+      <div style="font-size:16px;font-weight:700;margin-bottom:4px">Presupuesto — ${ev.nombre}</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:14px">${TIPO_EV_LABELS[ev.tipo]||ev.tipo} · ${ev.lugar||''} · ${ev.fecha_inicio||''}</div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border)">
+        <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Personas</div>
+          <div style="font-size:15px;font-weight:700">${personas}</div></div>
+        <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Total aprobado</div>
+          <div style="font-size:15px;font-weight:700;color:var(--accent)">Bs. ${fmt(totalAprobado)}</div></div>
+        <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Anticipos</div>
+          <div style="font-size:15px;font-weight:700;color:var(--amber)">Bs. ${fmt(totalAnticipo)}</div></div>
+        <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Saldo</div>
+          <div style="font-size:15px;font-weight:700;color:var(--red)">Bs. ${fmt(totalAprobado-totalAnticipo)}</div></div>
+        <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Bs./persona</div>
+          <div style="font-size:15px;font-weight:700">Bs. ${ppPersona}</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="badge ${estadoColor}">${estadoLabel}</span>
+        ${_presupData?.creado_por?`<span style="font-size:11px;color:var(--text2)">Creado por: ${_presupData.creado_por}</span>`:''}
+        <span style="font-size:11px;color:var(--text2)">Personas:
+          <input type="number" value="${personas}" min="1" style="width:70px;padding:2px 6px;border-radius:4px;border:1px solid var(--border);font-size:12px" 
+          onchange="actualizarPersonasPresup(this.value)">
+        </span>
+      </div>
+    </div>
+
+    <!-- Category tabs -->
+    <div style="display:flex;gap:2px;background:var(--surface2);border-radius:8px;padding:3px;margin-bottom:12px;overflow-x:auto">
+      ${PRESUP_CATS.map(c=>{
+        const t=totales[c.key];
+        const isActive=_presupCatActiva===c.key;
+        return `<button onclick="setPresupCat('${c.key}')" style="padding:6px 12px;border-radius:6px;border:none;background:${isActive?'var(--surface)':'transparent'};color:${isActive?'var(--text)':'var(--text2)'};font-size:11px;font-weight:${isActive?'700':'500'};cursor:pointer;white-space:nowrap;box-shadow:${isActive?'0 1px 3px rgba(0,0,0,.1)':'none'}">
+          ${c.label} <span style="font-size:10px;background:${isActive?'var(--green-bg)':'var(--surface2)'};color:${isActive?'var(--green-text)':'var(--text2)'};padding:1px 5px;border-radius:10px;margin-left:3px">Bs.${fmt(t.sub)}</span>
+        </button>`;
+      }).join('')}
+    </div>
+
+    <!-- Category content -->
+    <div id="presupCatContent"></div>
+  `;
+
+  renderPresupCat();
+}
+
+function setPresupCat(key){
+  _presupCatActiva = key;
+  renderPresupuesto();
+}
+
+async function actualizarPersonasPresup(val){
+  const n = parseInt(val)||0;
+  await db.from('presupuestos').update({personas:n}).eq('id',_presupId);
+  _presupData.personas = n;
+  renderPresupuesto();
+}
+
+function renderPresupCat(){
+  const cont = document.getElementById('presupCatContent');
+  if(!cont) return;
+  const cat = _presupCatActiva;
+
+  if(cat === 'catering'){
+    renderPresupCatering(cont);
+    return;
+  }
+
+  const items = _presupItems.filter(i=>i.categoria===cat);
+  const aprobados = items.filter(i=>i.aprobado!==false);
+  const totalSub = aprobados.reduce((s,i)=>s+(i.cantidad||1)*(i.dias||1)*(i.precio_unit||0),0);
+  const totalAnt = aprobados.reduce((s,i)=>s+(i.anticipo||0),0);
+
+  cont.innerHTML = `
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:700">${PRESUP_CATS.find(c=>c.key===cat)?.label}</div>
+        <div style="font-size:12px;color:var(--text2)">Aprobado: <strong style="color:var(--accent)">Bs.${fmt(totalSub)}</strong> · Anticipo: <strong style="color:var(--amber)">Bs.${fmt(totalAnt)}</strong> · Saldo: <strong style="color:var(--red)">Bs.${fmt(totalSub-totalAnt)}</strong></div>
+      </div>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:900px">
+          <thead><tr style="background:var(--surface2)">
+            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:55px">Apro.</th>
+            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px">Descripcion</th>
+            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px">Proveedor</th>
+            <th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:60px">Cant.</th>
+            <th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:50px">Dias</th>
+            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:90px">P.Unit (Bs.)</th>
+            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:90px">Subtotal</th>
+            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:90px">Anticipo</th>
+            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:90px">Saldo</th>
+            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:90px">Estado</th>
+            <th style="width:30px"></th>
+          </tr></thead>
+          <tbody id="presupTbody">
+            ${items.map((it,idx)=>{
+              const sub=(it.cantidad||1)*(it.dias||1)*(it.precio_unit||0);
+              const saldo=sub-(it.anticipo||0);
+              const apro=it.aprobado!==false;
+              return `<tr style="opacity:${apro?1:0.4};border-bottom:1px solid var(--border)">
+                <td style="padding:8px 10px"><button onclick="toggleAprobado(${it.id})" style="border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:${apro?'var(--green-text)':'var(--text2)'}">${apro?'✓ SI':'✗ NO'}</button></td>
+                <td style="padding:8px 10px"><input value="${it.descripcion||''}" onblur="updateItem(${it.id},'descripcion',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;font-weight:${apro?'600':'400'}" placeholder="Descripcion..."></td>
+                <td style="padding:8px 10px"><input value="${it.proveedor||''}" onblur="updateItem(${it.id},'proveedor',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;color:var(--text2)" placeholder="Proveedor..."></td>
+                <td style="padding:8px 10px;text-align:center"><input type="number" value="${it.cantidad||1}" min="0" onblur="updateItemNum(${it.id},'cantidad',this.value)" style="width:55px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:center"></td>
+                <td style="padding:8px 10px;text-align:center"><input type="number" value="${it.dias||1}" min="1" onblur="updateItemNum(${it.id},'dias',this.value)" style="width:45px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:center"></td>
+                <td style="padding:8px 10px;text-align:right"><input type="number" value="${it.precio_unit||0}" min="0" onblur="updateItemNum(${it.id},'precio_unit',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>
+                <td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.${fmt(sub)}</td>
+                <td style="padding:8px 10px;text-align:right"><input type="number" value="${it.anticipo||0}" min="0" onblur="updateItemNum(${it.id},'anticipo',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right;color:var(--amber)"></td>
+                <td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--red)">Bs.${fmt(saldo)}</td>
+                <td style="padding:8px 10px">
+                  <select onchange="updateItem(${it.id},'estado',this.value)" style="border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--surface2)">
+                    <option value="pendiente" ${it.estado==='pendiente'?'selected':''}>Pendiente</option>
+                    <option value="produccion" ${it.estado==='produccion'?'selected':''}>En produccion</option>
+                    <option value="entregado" ${it.estado==='entregado'?'selected':''}>Entregado</option>
+                  </select>
+                </td>
+                <td style="padding:8px 10px"><button onclick="deleteItem(${it.id})" style="border:none;background:none;cursor:pointer;color:var(--red);font-size:14px">✕</button></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+          <tfoot><tr style="background:var(--surface2)">
+            <td colspan="6" style="padding:10px;text-align:right;font-weight:700;color:var(--text2)">Total aprobado:</td>
+            <td style="padding:10px;text-align:right;font-weight:700;color:var(--accent);font-size:13px">Bs.${fmt(totalSub)}</td>
+            <td style="padding:10px;text-align:right;font-weight:700;color:var(--amber)">Bs.${fmt(totalAnt)}</td>
+            <td style="padding:10px;text-align:right;font-weight:700;color:var(--red)">Bs.${fmt(totalSub-totalAnt)}</td>
+            <td colspan="2"></td>
+          </tr></tfoot>
+        </table>
+      </div>
+      <div onclick="agregarItem()" style="padding:10px 16px;font-size:12px;color:var(--accent);cursor:pointer;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px">+ Agregar item a ${PRESUP_CATS.find(c=>c.key===cat)?.label}</div>
+    </div>`;
+}
+
+function renderPresupCatering(cont){
+  const items = _presupItems.filter(i=>i.categoria==='catering');
+  const personas = _presupData?.personas || 0;
+  const totalSub = items.filter(i=>i.aprobado!==false).reduce((s,i)=>{
+    if(_presupCateringTipo==='propio'){
+      const qty = i.kg_persona ? Math.ceil(personas*(i.kg_persona||0)) : (i.cantidad||1);
+      return s + qty*(i.precio_unit||0);
+    }
+    return s + (i.cantidad||1)*(i.dias||1)*(i.precio_unit||0);
+  },0);
+
+  cont.innerHTML = `
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:700">2. Catering</div>
+        <div style="font-size:12px;color:var(--text2)">Total: <strong style="color:var(--accent)">Bs.${fmt(totalSub)}</strong></div>
+      </div>
+      <!-- Toggle -->
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface2)">
+        <span style="font-size:12px;color:var(--text2);font-weight:500">Tipo de catering:</span>
+        <button onclick="setCateringTipo('propio')" style="padding:5px 12px;border-radius:20px;border:1.5px solid ${_presupCateringTipo==='propio'?'var(--accent)':'var(--border)'};background:${_presupCateringTipo==='propio'?'var(--accent)':'var(--surface)'};color:${_presupCateringTipo==='propio'?'#fff':'var(--text2)'};font-size:12px;cursor:pointer;font-weight:500">Asado propio</button>
+        <button onclick="setCateringTipo('externo')" style="padding:5px 12px;border-radius:20px;border:1.5px solid ${_presupCateringTipo==='externo'?'var(--accent)':'var(--border)'};background:${_presupCateringTipo==='externo'?'var(--accent)':'var(--surface)'};color:${_presupCateringTipo==='externo'?'#fff':'var(--text2)'};font-size:12px;cursor:pointer;font-weight:500">Servicio externo</button>
+        ${_presupCateringTipo==='propio'&&items.length===0?`<button onclick="cargarPlantillaCatering()" style="padding:5px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);font-size:12px;cursor:pointer;color:var(--accent)">Cargar plantilla base</button>`:''}
+        <span style="font-size:12px;color:var(--text2);margin-left:8px">Personas: <strong style="color:var(--accent)">${personas}</strong></span>
+      </div>
+      ${_presupCateringTipo==='propio' ? renderCateringPropio(items, personas) : renderCateringExterno(items)}
+    </div>`;
+}
+
+function renderCateringPropio(items, personas){
+  const totalSub = items.filter(i=>i.aprobado!==false).reduce((s,i)=>{
+    const qty = i.kg_persona ? Math.ceil(personas*(i.kg_persona||0)) : (i.cantidad||1);
+    return s + qty*(i.precio_unit||0);
+  },0);
+  const ppersona = personas > 0 ? (totalSub/personas).toFixed(0) : '—';
+  return `
+    <div style="padding:8px 16px;font-size:12px;color:var(--text2);background:var(--surface2);border-bottom:1px solid var(--border)">
+      Personas: <strong>${personas}</strong> · Total estimado: <strong style="color:var(--accent)">Bs.${fmt(totalSub)}</strong> · Bs./persona: <strong>Bs.${ppersona}</strong>
+    </div>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:700px">
+      <thead><tr style="background:var(--surface2)">
+        <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:50px">Apro.</th>
+        <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Item</th>
+        <th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:80px">Kg/un x persona</th>
+        <th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:70px">Cantidad</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">P.Ppto (Bs.)</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Total Ppto</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">P.Real (Bs.)</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Total Real</th>
+        <th style="width:30px"></th>
+      </tr></thead>
+      <tbody>
+        ${items.map(it=>{
+          const apro=it.aprobado!==false;
+          const qty=it.kg_persona?Math.ceil(personas*(it.kg_persona||0)):(it.cantidad||1);
+          const sub=qty*(it.precio_unit||0);
+          const realTotal=qty*(it.anticipo||0); // using anticipo field for precio real
+          return `<tr style="opacity:${apro?1:0.4};border-bottom:1px solid var(--border)">
+            <td style="padding:7px 10px"><button onclick="toggleAprobado(${it.id})" style="border:none;background:none;cursor:pointer;font-size:12px;font-weight:700;color:${apro?'var(--green-text)':'var(--text2)'}">${apro?'✓':'✗'}</button></td>
+            <td style="padding:7px 10px;font-weight:${apro?'600':'400'}">${it.descripcion||''}</td>
+            <td style="padding:7px 10px;text-align:center;color:var(--text2)">${it.kg_persona||'—'}</td>
+            <td style="padding:7px 10px;text-align:center;font-weight:600">${qty}</td>
+            <td style="padding:7px 10px;text-align:right"><input type="number" value="${it.precio_unit||0}" onblur="updateItemNum(${it.id},'precio_unit',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>
+            <td style="padding:7px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.${fmt(sub)}</td>
+            <td style="padding:7px 10px;text-align:right"><input type="number" value="${it.anticipo||0}" placeholder="Real" onblur="updateItemNum(${it.id},'anticipo',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right;color:var(--amber)"></td>
+            <td style="padding:7px 10px;text-align:right;font-weight:600;color:var(--amber)">${it.anticipo?'Bs.'+fmt(realTotal):'—'}</td>
+            <td style="padding:7px 10px"><button onclick="deleteItem(${it.id})" style="border:none;background:none;cursor:pointer;color:var(--red)">✕</button></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+      <tfoot><tr style="background:var(--surface2)">
+        <td colspan="5" style="padding:9px 10px;text-align:right;font-weight:700;color:var(--text2)">Total:</td>
+        <td style="padding:9px 10px;text-align:right;font-weight:700;color:var(--accent)">Bs.${fmt(totalSub)}</td>
+        <td></td>
+        <td style="padding:9px 10px;text-align:right;font-weight:700;color:var(--amber)">${items.some(i=>i.anticipo)?'Bs.'+fmt(items.filter(i=>i.aprobado!==false).reduce((s,i)=>{const qty=i.kg_persona?Math.ceil(personas*(i.kg_persona||0)):(i.cantidad||1);return s+qty*(i.anticipo||0);},0)):'—'}</td>
+        <td></td>
+      </tr></tfoot>
+    </table></div>
+    <div onclick="agregarItem()" style="padding:10px 16px;font-size:12px;color:var(--accent);cursor:pointer;border-top:1px solid var(--border)">+ Agregar item al asado</div>`;
+}
+
+function renderCateringExterno(items){
+  const totalSub = items.filter(i=>i.aprobado!==false).reduce((s,i)=>s+(i.cantidad||1)*(i.precio_unit||0),0);
+  const totalAnt = items.filter(i=>i.aprobado!==false).reduce((s,i)=>s+(i.anticipo||0),0);
+  return `
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:700px">
+      <thead><tr style="background:var(--surface2)">
+        <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:50px">Apro.</th>
+        <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Descripcion</th>
+        <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Proveedor</th>
+        <th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:80px">Personas</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:100px">P.x persona (Bs.)</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Subtotal</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Anticipo</th>
+        <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:80px">Saldo</th>
+        <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Estado</th>
+        <th style="width:30px"></th>
+      </tr></thead>
+      <tbody>
+        ${items.map(it=>{
+          const apro=it.aprobado!==false;
+          const sub=(it.cantidad||1)*(it.precio_unit||0);
+          const saldo=sub-(it.anticipo||0);
+          return `<tr style="opacity:${apro?1:0.4};border-bottom:1px solid var(--border)">
+            <td style="padding:7px 10px"><button onclick="toggleAprobado(${it.id})" style="border:none;background:none;cursor:pointer;font-size:12px;font-weight:700;color:${apro?'var(--green-text)':'var(--text2)'}">${apro?'✓ SI':'✗ NO'}</button></td>
+            <td style="padding:7px 10px"><input value="${it.descripcion||''}" onblur="updateItem(${it.id},'descripcion',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;font-weight:${apro?'600':'400'}" placeholder="Ej: Buffet completo por persona"></td>
+            <td style="padding:7px 10px"><input value="${it.proveedor||''}" onblur="updateItem(${it.id},'proveedor',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;color:var(--text2)" placeholder="Proveedor..."></td>
+            <td style="padding:7px 10px;text-align:center"><input type="number" value="${it.cantidad||1}" onblur="updateItemNum(${it.id},'cantidad',this.value)" style="width:65px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:center"></td>
+            <td style="padding:7px 10px;text-align:right"><input type="number" value="${it.precio_unit||0}" onblur="updateItemNum(${it.id},'precio_unit',this.value)" style="width:85px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>
+            <td style="padding:7px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.${fmt(sub)}</td>
+            <td style="padding:7px 10px;text-align:right"><input type="number" value="${it.anticipo||0}" onblur="updateItemNum(${it.id},'anticipo',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right;color:var(--amber)"></td>
+            <td style="padding:7px 10px;text-align:right;font-weight:600;color:var(--red)">Bs.${fmt(saldo)}</td>
+            <td style="padding:7px 10px">
+              <select onchange="updateItem(${it.id},'estado',this.value)" style="border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--surface2)">
+                <option value="pendiente" ${it.estado==='pendiente'?'selected':''}>Pendiente</option>
+                <option value="produccion" ${it.estado==='produccion'?'selected':''}>En produccion</option>
+                <option value="entregado" ${it.estado==='entregado'?'selected':''}>Entregado</option>
+              </select>
+            </td>
+            <td style="padding:7px 10px"><button onclick="deleteItem(${it.id})" style="border:none;background:none;cursor:pointer;color:var(--red)">✕</button></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+      <tfoot><tr style="background:var(--surface2)">
+        <td colspan="5" style="padding:9px 10px;text-align:right;font-weight:700;color:var(--text2)">Total:</td>
+        <td style="padding:9px 10px;text-align:right;font-weight:700;color:var(--accent)">Bs.${fmt(totalSub)}</td>
+        <td style="padding:9px 10px;text-align:right;font-weight:700;color:var(--amber)">Bs.${fmt(totalAnt)}</td>
+        <td style="padding:9px 10px;text-align:right;font-weight:700;color:var(--red)">Bs.${fmt(totalSub-totalAnt)}</td>
+        <td colspan="2"></td>
+      </tr></tfoot>
+    </table></div>
+    <div onclick="agregarItem()" style="padding:10px 16px;font-size:12px;color:var(--accent);cursor:pointer;border-top:1px solid var(--border)">+ Agregar linea de catering</div>`;
+}
+
+async function setCateringTipo(tipo){
+  _presupCateringTipo = tipo;
+  await db.from('presupuestos').update({catering_tipo:tipo}).eq('id',_presupId);
+  renderPresupuesto();
+}
+
+async function cargarPlantillaCatering(){
+  showLoading('Cargando plantilla...');
+  try{
+    const personas = _presupData?.personas || 50;
+    for(const item of CATERING_BASE){
+      const qty = item.kg_persona ? Math.ceil(personas * item.kg_persona) : 1;
+      const {data} = await db.from('presupuesto_items').insert({
+        presupuesto_id: _presupId, categoria:'catering', aprobado:true,
+        descripcion:item.desc, kg_persona:item.kg_persona||null,
+        cantidad:qty, dias:1, precio_unit:item.precio_unit, anticipo:0, estado:'pendiente'
+      }).select().single();
+      _presupItems.push(data);
+    }
+    renderPresupuesto();
+    toast('Plantilla cargada','success');
+  }catch(e){toast('Error: '+e.message,'error');}
+  finally{hideLoading();}
+}
+
+async function agregarItem(){
+  try{
+    const {data} = await db.from('presupuesto_items').insert({
+      presupuesto_id:_presupId, categoria:_presupCatActiva,
+      aprobado:true, descripcion:'', cantidad:1, dias:1,
+      precio_unit:0, anticipo:0, estado:'pendiente'
+    }).select().single();
+    _presupItems.push(data);
+    renderPresupuesto();
+  }catch(e){toast('Error: '+e.message,'error');}
+}
+
+async function toggleAprobado(itemId){
+  const item = _presupItems.find(i=>i.id===itemId);
+  if(!item) return;
+  item.aprobado = !item.aprobado;
+  await db.from('presupuesto_items').update({aprobado:item.aprobado}).eq('id',itemId);
+  renderPresupuesto();
+}
+
+async function updateItem(itemId, field, value){
+  const item = _presupItems.find(i=>i.id===itemId);
+  if(!item) return;
+  item[field] = value;
+  await db.from('presupuesto_items').update({[field]:value}).eq('id',itemId);
+}
+
+async function updateItemNum(itemId, field, value){
+  const item = _presupItems.find(i=>i.id===itemId);
+  if(!item) return;
+  const num = parseFloat(value)||0;
+  item[field] = num;
+  await db.from('presupuesto_items').update({[field]:num}).eq('id',itemId);
+  renderPresupuesto();
+}
+
+async function deleteItem(itemId){
+  if(!confirm('Eliminar este item?')) return;
+  _presupItems = _presupItems.filter(i=>i.id!==itemId);
+  await db.from('presupuesto_items').delete().eq('id',itemId);
+  renderPresupuesto();
+}
+
+async function cambiarEstadoPresupuesto(estado){
+  await db.from('presupuestos').update({estado}).eq('id',_presupId);
+  _presupData.estado = estado;
+  toast('Estado actualizado','success');
+  renderPresupuesto();
+}
+
+function exportarPresupuestoPDF(){
+  toast('Exportar PDF en desarrollo','info');
+}
+
+
+// ── REPORTE EVENTO ───────────────────────────────────────────────────────────
+async function verReporteEvento(evId){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-reporte-evento').classList.add('active');
+  showLoading('Generando reporte...');
+  try{
+    const ev = eventos_db.find(e=>e.id===evId);
+    if(!ev){hideLoading();return;}
+
+    // Load presupuesto
+    const {data:pArr} = await db.from('presupuestos').select('*').eq('evento_id',evId).limit(1);
+    const presup = pArr?.[0]||null;
+    let presupItems = [];
+    if(presup){
+      const {data:items} = await db.from('presupuesto_items').select('*').eq('presupuesto_id',presup.id);
+      presupItems = items||[];
+    }
+
+    // Get salidas for this event
+    const salidasEv = salidas.filter(s=>(s.nombre_evento===ev.nombre||s.lugar_evento===ev.lugar)&&s.estado!=='cancelado');
+    
+    // Activos entregados
+    const activosEnt = [];
+    const consumiblesEnt = [];
+    salidasEv.forEach(sal=>{
+      (sal.lineas||[]).forEach(l=>{
+        const t=gTipo(l.tipoId||l.tipo_id);
+        const a=gActivo(l.activoId||l.activo_id);
+        if(t?.tipo==='activo'||a) activosEnt.push({sal,l,t,a});
+        else if(t?.tipo==='consumible') consumiblesEnt.push({sal,l,t});
+      });
+    });
+
+    // Costs
+    const totalPresup = presupItems.filter(i=>i.aprobado!==false).reduce((s,i)=>{
+      if(presup?.catering_tipo==='propio'&&i.categoria==='catering'){
+        const qty=i.kg_persona?Math.ceil((presup.personas||0)*(i.kg_persona||0)):(i.cantidad||1);
+        return s+qty*(i.anticipo||i.precio_unit||0);
+      }
+      return s+(i.cantidad||1)*(i.dias||1)*(i.precio_unit||0);
+    },0);
+    const totalConsumibles = consumiblesEnt.reduce((s,{l,t})=>{
+      const cu=costoPromBsTipo?.(t?.id)||0;
+      return s+cu*(l.cantidad||0);
+    },0);
+    const pendDevolucion = activosEnt.filter(({l})=>!l.devuelto);
+    const personas = presup?.personas||ev.personas||0;
+    const totalReal = totalPresup+totalConsumibles;
+    const ppPersona = personas>0?(totalReal/personas).toFixed(0):'—';
+
+    // Build report HTML
+    const cont = document.getElementById('reporteEventoContent');
+    cont.innerHTML = `
+      <div class="card" style="margin-bottom:12px">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+          <div>
+            <div style="font-size:18px;font-weight:700;margin-bottom:4px">${ev.nombre}</div>
+            <div style="font-size:12px;color:var(--text2)">Reporte generado: ${new Date().toLocaleDateString('es-BO',{day:'numeric',month:'long',year:'numeric'})} · por ${_usuariosCache[currentUser]?.nombre||currentUser}</div>
+          </div>
+          <button onclick="imprimirReporte()" class="btn btn-primary">🖨 Imprimir / PDF</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border)">
+          <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Responsable</div><div style="font-weight:500">${ev.responsable||'—'}</div></div>
+          <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Fechas</div><div style="font-weight:500">${ev.fecha_inicio||'—'}${ev.fecha_fin&&ev.fecha_fin!==ev.fecha_inicio?' → '+ev.fecha_fin:''}</div></div>
+          <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Lugar / Zona</div><div style="font-weight:500">${ev.lugar||'—'}${ev.zona?' · '+ev.zona:''}</div></div>
+          <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Personas estimadas</div><div style="font-weight:500">${personas||'—'}</div></div>
+          <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Tipo</div><div style="font-weight:500">${TIPO_EV_LABELS[ev.tipo]||ev.tipo}</div></div>
+          <div><div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Estado</div><span class="badge ${EV_ESTADO_COLORS[ev.estado]||'bg-gray'}">${EV_ESTADO_LABELS[ev.estado]||ev.estado}</span></div>
+        </div>
+        <!-- 4 metrics -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+          <div style="background:var(--surface2);border-radius:var(--radius);padding:14px;text-align:center">
+            <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Gasto presupuesto</div>
+            <div style="font-size:20px;font-weight:700;color:var(--blue)">Bs.${fmt(totalPresup)}</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:var(--radius);padding:14px;text-align:center">
+            <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Consumibles inventario</div>
+            <div style="font-size:20px;font-weight:700;color:var(--accent)">Bs.${fmt(totalConsumibles)}</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:var(--radius);padding:14px;text-align:center">
+            <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Activos por devolver</div>
+            <div style="font-size:20px;font-weight:700;color:${pendDevolucion.length>0?'var(--amber)':'var(--accent)'}">${pendDevolucion.length}</div>
+          </div>
+          <div style="background:var(--surface2);border-radius:var(--radius);padding:14px;text-align:center">
+            <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">Costo real x persona</div>
+            <div style="font-size:20px;font-weight:700;color:var(--blue)">Bs.${ppPersona}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Presupuesto por categoria -->
+      ${presup?`<div class="card" style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:12px">1. Resumen presupuesto por categoria</div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead><tr>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Categoria</th>
+            <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Presupuestado (Bs.)</th>
+            <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Anticipo (Bs.)</th>
+            <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Saldo (Bs.)</th>
+          </tr></thead>
+          <tbody>
+            ${PRESUP_CATS.map(c=>{
+              const items=presupItems.filter(i=>i.categoria===c.key&&i.aprobado!==false);
+              const sub=items.reduce((s,i)=>{
+                if(c.key==='catering'&&presup.catering_tipo==='propio'){
+                  const qty=i.kg_persona?Math.ceil((presup.personas||0)*(i.kg_persona||0)):(i.cantidad||1);
+                  return s+qty*(i.precio_unit||0);
+                }
+                return s+(i.cantidad||1)*(i.dias||1)*(i.precio_unit||0);
+              },0);
+              const ant=items.reduce((s,i)=>s+(i.anticipo||0),0);
+              if(sub===0&&ant===0) return '';
+              return `<tr style="border-bottom:1px solid var(--border)">
+                <td style="padding:10px">${c.label}</td>
+                <td style="padding:10px;text-align:right;font-weight:600">Bs.${fmt(sub)}</td>
+                <td style="padding:10px;text-align:right;color:var(--amber)">Bs.${fmt(ant)}</td>
+                <td style="padding:10px;text-align:right;color:var(--red)">Bs.${fmt(sub-ant)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+          <tfoot><tr style="background:var(--surface2)">
+            <td style="padding:10px;font-weight:700">TOTAL PRESUPUESTO</td>
+            <td style="padding:10px;text-align:right;font-weight:700;color:var(--accent)">Bs.${fmt(totalPresup)}</td>
+            <td style="padding:10px;text-align:right;font-weight:700;color:var(--amber)">Bs.${fmt(presupItems.filter(i=>i.aprobado!==false).reduce((s,i)=>s+(i.anticipo||0),0))}</td>
+            <td style="padding:10px;text-align:right;font-weight:700;color:var(--red)">Bs.${fmt(totalPresup-presupItems.filter(i=>i.aprobado!==false).reduce((s,i)=>s+(i.anticipo||0),0))}</td>
+          </tr></tfoot>
+        </table>
+      </div>`:'<div class="card" style="margin-bottom:12px;color:var(--text2);font-size:13px">Sin presupuesto registrado para este evento.</div>'}
+
+      <!-- Activos -->
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:12px">2. Activos entregados del inventario</div>
+        ${pendDevolucion.length>0?`<div style="background:var(--amber-bg);border:1px solid #FAC775;border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--amber-text);margin-bottom:12px">⚠ <strong>${pendDevolucion.length} activo(s) pendiente(s) de devolución:</strong> ${pendDevolucion.map(({sal,l,t,a})=>(a?.code||'?')+' — '+sal.destinatario).join(' · ')}</div>`:''}
+        ${activosEnt.length?`<table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead><tr>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Codigo</th>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Descripcion</th>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Entregado a</th>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Fecha entrega</th>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Condicion</th>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Devolucion</th>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Fecha dev.</th>
+          </tr></thead>
+          <tbody>
+            ${activosEnt.map(({sal,l,t,a})=>`<tr style="border-bottom:1px solid var(--border)">
+              <td style="padding:10px"><span style="font-family:monospace;font-size:11px;background:var(--surface2);padding:2px 6px;border-radius:4px">${a?.code||'—'}</span></td>
+              <td style="padding:10px;font-weight:600">${t?.nombre||'—'}</td>
+              <td style="padding:10px;font-size:12px">${sal.destinatario||'—'}</td>
+              <td style="padding:10px;font-size:12px;color:var(--text2)">${sal.fecha||'—'}</td>
+              <td style="padding:10px">${l.condicion?`<span class="badge bg-green">${l.condicion}</span>`:'-'}</td>
+              <td style="padding:10px">${l.devuelto?'<span class="badge bg-green">Devuelto</span>':'<span class="badge bg-amber">⏳ Por devolver</span>'}</td>
+              <td style="padding:10px;font-size:12px;color:var(--text2)">${l.fechaDev||l.fecha_dev||'—'}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>`:'<div class="empty">Sin activos entregados</div>'}
+      </div>
+
+      <!-- Consumibles -->
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:12px">3. Consumibles entregados del inventario</div>
+        ${consumiblesEnt.length?`<table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead><tr>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Item</th>
+            <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Entregado a</th>
+            <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Cantidad</th>
+            <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Costo unit.(Bs.)</th>
+            <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;border-bottom:1.5px solid var(--border)">Total (Bs.)</th>
+          </tr></thead>
+          <tbody>
+            ${consumiblesEnt.map(({sal,l,t})=>{
+              const cu=costoPromBsTipo?.(t?.id)||0;
+              return `<tr style="border-bottom:1px solid var(--border)">
+                <td style="padding:10px;font-weight:600">${t?.nombre||'—'}</td>
+                <td style="padding:10px;font-size:12px">${sal.destinatario||'—'}</td>
+                <td style="padding:10px;text-align:right">${fmt(l.cantidad||0)}</td>
+                <td style="padding:10px;text-align:right;color:var(--text2)">${cu?fmtD(cu):'—'}</td>
+                <td style="padding:10px;text-align:right;font-weight:600">${cu?'Bs.'+fmt(cu*(l.cantidad||0)):'—'}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+          <tfoot><tr style="background:var(--surface2)">
+            <td colspan="4" style="padding:10px;text-align:right;font-weight:700;color:var(--text2)">Total consumibles:</td>
+            <td style="padding:10px;text-align:right;font-weight:700;color:var(--accent);font-size:14px">Bs.${fmt(totalConsumibles)}</td>
+          </tr></tfoot>
+        </table>`:'<div class="empty">Sin consumibles entregados</div>'}
+      </div>
+
+      <!-- Total consolidado -->
+      <div style="background:#fff;border-radius:var(--radius);border:2px solid var(--accent);padding:20px;margin-bottom:12px">
+        <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:14px">Resumen consolidado</div>
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:13px;color:var(--text2)">Presupuesto ejecutado</span>
+          <span style="font-size:14px;font-weight:700;color:var(--blue)">Bs.${fmt(totalPresup)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:13px;color:var(--text2)">Consumibles del inventario</span>
+          <span style="font-size:14px;font-weight:700;color:var(--accent)">Bs.${fmt(totalConsumibles)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:14px 0;border-top:2px solid var(--accent);margin-top:4px">
+          <span style="font-size:16px;font-weight:700">COSTO TOTAL REAL DEL EVENTO</span>
+          <span style="font-size:24px;font-weight:700;color:var(--accent)">Bs.${fmt(totalReal)}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+          <div style="background:var(--surface2);border-radius:var(--radius);padding:12px;text-align:center">
+            <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">Personas estimadas</div>
+            <div style="font-size:22px;font-weight:700;color:var(--blue)">${personas||'—'}</div>
+          </div>
+          <div style="background:var(--green-bg);border-radius:var(--radius);padding:12px;text-align:center">
+            <div style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">Costo real por persona</div>
+            <div style="font-size:22px;font-weight:700;color:var(--accent)">Bs.${ppPersona}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }catch(e){toast('Error generando reporte: '+e.message,'error');console.error(e);}
+  finally{hideLoading();}
+}
+
+function imprimirReporte(){
+  window.print();
+}
+
+// ── CALENDARIO ───────────────────────────────────────────────────────────────
+let _calYear = new Date().getFullYear();
+let _calMonth = new Date().getMonth();
+let _calView = 'mes';
+
+const CAL_MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const CAL_DOWS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const EV_CHIP_CLASS = {demostrativo:'ev-chip-demo',transferencia:'ev-chip-transferencia',masivo:'ev-chip-masivo',corporativo:'ev-chip-corporativo',sin_evento:'ev-chip-sin_evento'};
+
+function setCalView(v){
+  _calView = v;
+  document.getElementById('calViewMes').style.cssText = v==='mes'?'padding:5px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer':'padding:5px 14px;border-radius:6px;border:none;background:transparent;color:var(--text2);font-size:12px;font-weight:500;cursor:pointer';
+  document.getElementById('calViewLista').style.cssText = v==='lista'?'padding:5px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer':'padding:5px 14px;border-radius:6px;border:none;background:transparent;color:var(--text2);font-size:12px;font-weight:500;cursor:pointer';
+  document.getElementById('calViewMesContainer').style.display = v==='mes'?'':'none';
+  document.getElementById('calViewListaContainer').style.display = v==='lista'?'':'none';
+  renderCalendario();
+}
+
+function calPrev(){ if(_calMonth===0){_calMonth=11;_calYear--;}else{_calMonth--;} renderCalendario(); }
+function calNext(){ if(_calMonth===11){_calMonth=0;_calYear++;}else{_calMonth++;} renderCalendario(); }
+function calToday(){ _calYear=new Date().getFullYear(); _calMonth=new Date().getMonth(); renderCalendario(); }
+
+function renderCalendario(){
+  const title = document.getElementById('calMonthTitle');
+  if(title) title.textContent = CAL_MONTHS[_calMonth] + ' ' + _calYear;
+  if(_calView==='mes') renderCalMes();
+  else renderCalLista();
+}
+
+function getEvForDay(dateStr){
+  return eventos_db.filter(e=>{
+    if(!e.fecha_inicio) return false;
+    const fi = e.fecha_inicio;
+    const ff = e.fecha_fin || e.fecha_inicio;
+    return dateStr >= fi && dateStr <= ff;
+  });
+}
+
+function renderCalMes(){
+  const cont = document.getElementById('calViewMesContainer');
+  if(!cont) return;
+  const firstDay = new Date(_calYear, _calMonth, 1);
+  const lastDay = new Date(_calYear, _calMonth+1, 0);
+  const startDow = firstDay.getDay();
+  const today = new Date().toISOString().substring(0,10);
+
+  let html = '<div class="cal-dow-header">';
+  CAL_DOWS.forEach(d => html += `<div class="cal-dow">${d}</div>`);
+  html += '</div><div class="cal-body-grid">';
+
+  // Prev month days
+  for(let i=0; i<startDow; i++){
+    const d = new Date(_calYear, _calMonth, 1-startDow+i);
+    const ds = d.toISOString().substring(0,10);
+    html += `<div class="cal-cell cal-day-other"><div class="cal-day-num">${d.getDate()}</div></div>`;
+  }
+
+  // Current month days
+  for(let d=1; d<=lastDay.getDate(); d++){
+    const ds = `${_calYear}-${String(_calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = ds===today;
+    const evs = getEvForDay(ds);
+    const showEvs = evs.slice(0,3);
+    const more = evs.length-3;
+    html += `<div class="cal-cell${isToday?' cal-day-today':''}">
+      <div class="cal-day-num">${d}</div>
+      ${showEvs.map(e=>`<span class="ev-chip ${EV_CHIP_CLASS[e.tipo]||'ev-chip-sin_evento'}" onclick="verDetalleEvento(${e.id})" title="${e.nombre}">${e.nombre}</span>`).join('')}
+      ${more>0?`<div class="ev-more">+${more} más</div>`:''}
+    </div>`;
+  }
+
+  // Next month days
+  const totalCells = Math.ceil((startDow + lastDay.getDate())/7)*7;
+  const nextDays = totalCells - startDow - lastDay.getDate();
+  for(let i=1; i<=nextDays; i++){
+    html += `<div class="cal-cell cal-day-other"><div class="cal-day-num">${i}</div></div>`;
+  }
+
+  html += '</div>';
+  cont.innerHTML = html;
+}
+
+function renderCalLista(){
+  const cont = document.getElementById('calViewListaContainer');
+  if(!cont) return;
+  // Show events from current month onwards sorted by date
+  const now = `${_calYear}-${String(_calMonth+1).padStart(2,'0')}-01`;
+  const endMonth = `${_calYear}-${String(_calMonth+1).padStart(2,'0')}-31`;
+  const evs = eventos_db
+    .filter(e=>e.fecha_inicio && e.fecha_inicio >= now && e.fecha_inicio <= endMonth)
+    .sort((a,b)=>a.fecha_inicio.localeCompare(b.fecha_inicio));
+
+  if(!evs.length){
+    cont.innerHTML = '<div class="card"><div class="empty">Sin eventos en este mes</div></div>';
+    return;
+  }
+  cont.innerHTML = evs.map(e=>{
+    const fi = new Date(e.fecha_inicio+'T12:00:00');
+    const day = fi.getDate();
+    const mon = CAL_MONTHS[fi.getMonth()].substring(0,3);
+    const duracion = e.fecha_fin&&e.fecha_fin!==e.fecha_inicio?
+      Math.ceil((new Date(e.fecha_fin)-new Date(e.fecha_inicio))/(1000*60*60*24)+1)+' días':'1 día';
+    return `<div class="card" style="margin-bottom:10px;cursor:pointer" onclick="verDetalleEvento(${e.id})">
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="min-width:64px;text-align:center;background:var(--surface2);border-radius:var(--radius);padding:8px">
+          <div style="font-size:22px;font-weight:700;line-height:1;color:var(--text)">${day}</div>
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase">${mon}</div>
+        </div>
+        <div style="flex:1">
+          <div style="font-weight:600;font-size:14px;margin-bottom:3px">${e.nombre}</div>
+          <div style="font-size:12px;color:var(--text2)">${e.lugar||'—'}${e.zona?' · '+e.zona:''} · ${duracion} · Resp: ${e.responsable||'—'}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+          ${evBadge(e.tipo)}
+          <span class="badge ${EV_ESTADO_COLORS[e.estado]||'bg-gray'}">${EV_ESTADO_LABELS[e.estado]||e.estado}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── EVENTOS ────────────────────────────────────────────────────────────────────
 let eventos_db = [];
 const EMAILS_ANUNCIO = [
   'mike.calderon@greenfield.com.bo',
