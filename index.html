@@ -1762,12 +1762,14 @@ async function guardarTipo(){
   const abrev=document.getElementById('tiAbrev').value.trim();
   if(tipo==='activo'&&!abrev){toast('La abreviatura es obligatoria para activos','error');return}
   const editId=document.getElementById('tiEditId').value;
-  const data={nombre:n,tipo,abrev,unidad:document.getElementById('tiUnidad').value.trim()||'unidades',stock_min:parseInt(document.getElementById('tiStockMin').value)||0,descripcion:document.getElementById('tiDesc').value.trim()};
   showLoading('Guardando...');
   try{
+    const fotoUrl = await subirFotoTipo(n.replace(/\s+/g,'-').toLowerCase());
+    const data={nombre:n,tipo,abrev,unidad:document.getElementById('tiUnidad').value.trim()||'unidades',stock_min:parseInt(document.getElementById('tiStockMin').value)||0,descripcion:document.getElementById('tiDesc').value.trim()};
+    if(fotoUrl) data.foto = fotoUrl;
     if(editId){
       await sbUpdate('tipos',parseInt(editId),data);
-      const t=gTipo(parseInt(editId));Object.assign(t,data);t.stockMin=data.stock_min;t.desc=data.descripcion||'';
+      const t=gTipo(parseInt(editId));Object.assign(t,data);t.stockMin=data.stock_min;t.desc=data.descripcion||'';if(fotoUrl)t.foto=fotoUrl;
       toast('Tipo actualizado','success');
     } else {
       const d=await sbInsert('tipos',data);
