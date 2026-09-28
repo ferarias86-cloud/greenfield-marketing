@@ -3356,8 +3356,68 @@ function ctcCrearNuevoDemo(){
   document.getElementById('ctcLugar').value = '';
 }
 
+function removeCtcLinea(i){
+  if(ctcLineas.length>1){ctcLineas.splice(i,1);renderCtcLineas();}
+  else{ctcLineas[0]={tipoId:'',cantidad:1,detalle:''};renderCtcLineas();}
+}
 function addCtcLinea(){
   ctcLineas.push({tipoId:'',cantidad:1,detalle:''});renderCtcLineas();
+}
+async function enviarSolicitudCtc(){
+  const validas = ctcLineas.filter(l => l.tipoId && parseInt(l.tipoId) > 0);
+  if(!validas.length){toast('Debes seleccionar al menos un material','error');return;}
+  const tipo = document.getElementById('ctcTipoEvento').value;
+  if(!tipo){toast('Selecciona el tipo de evento','error');return;}
+  const fechaEntrega = document.getElementById('ctcFechaEntrega')?.value;
+  if(!fechaEntrega){toast('Indica la fecha de entrega','error');return;}
+  let nombreEvento = document.getElementById('ctcNombreEvento')?.value||'';
+  let lugar = document.getElementById('ctcLugar')?.value||'';
+  if(tipo==='sin_evento'){
+    nombreEvento = document.getElementById('ctcDescActividad')?.value||'Sin evento';
+    lugar = document.getElementById('ctcLugarSinEvento')?.value||'';
+  }
+  const obs = document.getElementById('ctcObs')?.value||'';
+  const horaEntrega = document.getElementById('ctcHoraEntrega')?.value||'';
+  const fechaDev = document.getElementById('ctcFechaDevolucion')?.value||null;
+  const horaDev = document.getElementById('ctcHoraDevolucion')?.value||null;
+  const ctcNombre = (_usuariosCache[currentUser]?.nombre)||currentUser;
+  const lineas = validas.map(l=>({tipo_id:parseInt(l.tipoId), cantidad:l.cantidad||1, detalle:l.detalle||''}));
+  showLoading('Enviando solicitud...');
+  try {
+    const solData = {
+      ctc_email: currentUser,
+      ctc_nombre: ctcNombre,
+      tipo_evento: tipo,
+      nombre_evento: nombreEvento,
+      lugar_evento: lugar,
+      fecha_entrega: fechaEntrega,
+      hora_entrega: horaEntrega||null,
+      fecha_devolucion: fechaDev||null,
+      hora_devolucion: horaDev||null,
+      obs: obs,
+      estado: 'pendiente',
+      lineas: lineas
+    };
+    const sol = await sbInsert('solicitudes', solData);
+    if(sol && sol.id){
+      for(const l of lineas){
+        try{ await sbInsert('solicitudes_lineas', {solicitud_id: sol.id, tipo_id: l.tipo_id, cantidad: l.cantidad, detalle: l.detalle}); }catch(e){}
+      }
+    }
+    sol.lineas = lineas;
+    solicitudes_db.unshift(sol);
+    toast('Solicitud enviada correctamente','success');
+    ctcLineas = [{tipoId:'',cantidad:1,detalle:''}];
+    ['ctcFechaEntrega','ctcObs','ctcHoraEntrega','ctcFechaDevolucion','ctcHoraDevolucion'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+    document.getElementById('ctcTipoEvento').value = '';
+    onCtcTipoChange();
+    renderCtcLineas();
+    setTimeout(()=>switchCtcTab(2), 600);
+  } catch(err){
+    toast('Error al enviar: '+err.message,'error');
+  } finally {
+    hideLoading();
+  }
 }
 function delCtcLinea(i){if(ctcLineas.length>1){ctcLineas.splice(i,1);renderCtcLineas();}}
 function renderCtcLineas(){
