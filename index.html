@@ -3460,7 +3460,7 @@ function showItemDropdown(idx, query, inputEl){
   const drop = document.getElementById('ctcItemDrop'+idx);
   if(!drop) return;
   const q = (query||'').toLowerCase().trim();
-  let results = q ? tipos.filter(t=>t.nombre.toLowerCase().includes(q)) : tipos.slice(0,12);
+  let results = q ? tipos.filter(t=>t.nombre.toLowerCase().includes(q)) : [...tipos].sort((a,b)=>a.nombre.localeCompare(b.nombre));
   drop.innerHTML = results.length ? results.map(t=>{
     const stk = t.tipo==='activo' ? activosDisponibles(t.id).length : getStockConsumible(t.id);
     const noStock = stk <= 0;
@@ -3475,6 +3475,8 @@ function showItemDropdown(idx, query, inputEl){
     </div>`;
   }).join('') : '<div style="padding:12px;text-align:center;color:var(--text2);font-size:13px">Sin resultados</div>';
   drop.style.display = '';
+  drop.style.maxHeight = '320px';
+  drop.style.overflowY = 'auto';
 }
 
 function hideItemDropdown(idx){
