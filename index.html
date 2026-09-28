@@ -3417,7 +3417,7 @@ async function enviarSolicitudCtc(){
       hora_entrega: horaEntrega||null,
       fecha_devolucion: fechaDev||null,
       hora_devolucion: horaDev||null,
-      obs: obs,
+      observaciones: obs,
       estado: 'pendiente'
     };
     const sol = await sbInsert('solicitudes', solData);
