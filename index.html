@@ -2140,6 +2140,13 @@ function onSalidaEventoSel(){
 function renderEvFields(){
   const tipo=document.getElementById('sTipoEvento').value;const c=document.getElementById('evFieldsContainer');
   if(!tipo){c.innerHTML='';return}
+  if(tipo==='sin_evento'){
+    c.innerHTML=`<div class="ev-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
+      <div class="full" style="grid-column:1/-1"><label class="req">Descripción de la actividad</label><input type="text" id="sDescActividad" placeholder="Ej: Visita a cliente, capacitación interna…"></div>
+      <div><label class="req">Lugar</label><input type="text" id="sLugar" placeholder="Ciudad, zona…"></div>
+    </div>`;
+    return;
+  }
   const ev=EVENTOS[tipo];
   c.innerHTML=`<div class="ev-fields"><div class="ev-lbl">${ev.label}</div><label class="req">${ev.campo}</label><input type="text" id="sLugar" placeholder="${ev.campo}…"></div>`;
 }
@@ -2163,9 +2170,13 @@ async function guardarSalida(){
   const fecha=document.getElementById('sFecha').value;
   const tipoEv=document.getElementById('sTipoEvento').value;
   const lugarEl=document.getElementById('sLugar');const lugar=lugarEl?lugarEl.value.trim():'';
+  const descActividad=tipoEv==='sin_evento'?(document.getElementById('sDescActividad')?.value.trim()||''):'';
+  const nombreEvento=tipoEv==='sin_evento'?(descActividad||'Sin evento'):
+    (()=>{const evId=parseInt(document.getElementById('sEventoSel')?.value)||0;const ev=eventos_db.find(e=>e.id===evId);return ev?ev.nombre:'';})();
   if(!dest||!fecha){toast('Destinatario y fecha son obligatorios','error');return}
   if(!tipoEv){toast('Selecciona el tipo de evento','error');return}
-  if(!lugar){toast('El campo de evento/lugar es obligatorio','error');return}
+  if(tipoEv==='sin_evento'&&!descActividad){toast('Ingresa la descripción de la actividad','error');return}
+  if(!lugar){toast('El campo de lugar es obligatorio','error');return}
   const lineasData=[];
   for(let i=0;i<sLineas.length;i++){
     const tipoId=parseInt(document.getElementById('sTyp_'+i)?.value)||0;
@@ -2186,7 +2197,7 @@ async function guardarSalida(){
   }
   showLoading('Generando orden...');
   try{
-    const salidaData={destinatario:dest,fecha,tipo_evento:tipoEv,lugar_evento:lugar,obs:document.getElementById('sObs').value.trim(),estado:'pendiente',user_name:currentUser};
+    const salidaData={destinatario:dest,fecha,tipo_evento:tipoEv,nombre_evento:nombreEvento,lugar_evento:lugar,obs:document.getElementById('sObs').value.trim(),estado:'pendiente',user_name:currentUser};
     const sv=await sbInsert('salidas',salidaData);
     const lineasCreadas=[];
     for(const l of lineasData){
