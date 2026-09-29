@@ -937,7 +937,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div><label class="req">Fecha</label><input type="date" id="sFecha"></div>
       <div class="full">
         <label class="req">Tipo de evento</label>
-        <select id="sTipoEvento" onchange="onSalidaTipoChange()"><option value="">Seleccionar…</option><option value="sin_evento">Sin evento / Actividad puntual</option><option value="demostrativo">Demostrativo de campo</option><option value="transferencia">Transferencia de conocimiento (Nextfarming)</option><option value="masivo">Evento masivo</option><option value="corporativo">Corporativo propio</option></select>
+        <select id="sTipoEvento" onchange="onSalidaEvTipoChange()"><option value="">Seleccionar…</option><option value="sin_evento">Sin evento / Actividad puntual</option><option value="demostrativo">Demostrativo de campo</option><option value="transferencia">Transferencia de conocimiento (Nextfarming)</option><option value="masivo">Evento masivo</option><option value="corporativo">Corporativo propio</option></select>
         <div id="sEventoSelectorDiv" style="display:none" class="full">
             <label>Seleccionar evento existente (opcional)</label>
             <select id="sEventoSel" onchange="onSalidaEventoSel()">
@@ -2116,7 +2116,7 @@ function renderSLineas(){
   sLineas.forEach((l,i)=>{const st=document.getElementById('sTyp_'+i);if(st&&l.tipoId)st.value=l.tipoId;const sa=document.getElementById('sAct_'+i);if(sa&&l.activoId)sa.value=l.activoId;});
 }
 function onSalidaTipoChange(i,sel){sLineas[i].tipoId=parseInt(sel.value)||'';sLineas[i].activoId='';const t=gTipo(sLineas[i].tipoId);sLineas[i].modo=t?.tipo||'';renderSLineas()}
-function onSalidaTipoChange(){
+function onSalidaEvTipoChange(){
   renderEvFields();
   const tipo=document.getElementById('sTipoEvento').value;
   const div=document.getElementById('sEventoSelectorDiv');
