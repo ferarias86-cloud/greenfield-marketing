@@ -3567,12 +3567,26 @@ function renderPresupuesto(){
   // Calculate totals
   const totales = {};
   let totalAprobado = 0, totalAnticipo = 0;
+  const _cateringTipoCalc = _presupCateringTipo || _presupData?.catering_tipo || 'propio';
+  const _personasCalc = _presupData?.personas || ev.personas || 0;
   PRESUP_CATS.forEach(c => {
     const items = _presupItems.filter(i=>i.categoria===c.key && i.aprobado!==false);
-    const sub = items.reduce((s,i)=>{
-      const qty = (i.cantidad||1)*(i.dias||1)*(i.precio_unit||0);
-      return s + qty;
-    },0);
+    let sub = 0;
+    if(c.key==='catering'){
+      if(_cateringTipoCalc==='externo'){
+        sub = items.reduce((s,i)=>s+_personasCalc*(i.precio_unit||0),0);
+      } else {
+        sub = items.reduce((s,i)=>{
+          const qty = i.kg_persona ? Math.ceil(_personasCalc*(i.kg_persona||0)) : (i.cantidad||1);
+          return s + qty*(i.precio_unit||0);
+        },0);
+      }
+    } else {
+      sub = items.reduce((s,i)=>{
+        const qty = (i.cantidad||1)*(i.dias||1)*(i.precio_unit||0);
+        return s + qty;
+      },0);
+    }
     const ant = items.reduce((s,i)=>s+(i.anticipo||0),0);
     totales[c.key] = {sub, ant, saldo: sub-ant};
     totalAprobado += sub;
@@ -3873,82 +3887,83 @@ async function agregarItemCatering(){
 }
 
 function renderPresupSouvenirs(cont){
-  const items = _presupItems.filter(i=>i.categoria==='souvenirs');
-  const aprobados = items.filter(i=>i.aprobado!==false);
-  const totalSub = aprobados.reduce((s,i)=>s+(i.cantidad||1)*(i.precio_unit||0),0);
-  const totalAnt = aprobados.reduce((s,i)=>s+(i.anticipo||0),0);
-  const consumibles = tipos.filter(t=>t.tipo==='consumible');
-  cont.innerHTML = `
-    <div class="card" style="padding:0;overflow:hidden">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)">
-        <div style="font-size:13px;font-weight:700">4. Souvenirs</div>
-        <div style="font-size:12px;color:var(--text2)">Aprobado: <strong style="color:var(--accent)">Bs.\${fmt(totalSub)}</strong> · Anticipo: <strong style="color:var(--amber)">Bs.\${fmt(totalAnt)}</strong> · Saldo: <strong style="color:var(--red)">Bs.\${fmt(totalSub-totalAnt)}</strong></div>
-      </div>
-      <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:800px">
-          <thead><tr style="background:var(--surface2)">
-            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:55px">Apro.</th>
-            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Item (consumible)</th>
-            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Proveedor</th>
-            <th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:70px">Cant.</th>
-            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:100px">P.Unit (Bs.)</th>
-            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Subtotal</th>
-            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Anticipo</th>
-            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Saldo</th>
-            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Estado</th>
-            <th style="width:30px"></th>
-          </tr></thead>
-          <tbody>
-            \${items.map(it=>{
-              const apro=it.aprobado!==false;
-              const sub=(it.cantidad||1)*(it.precio_unit||0);
-              const saldo=sub-(it.anticipo||0);
-              const enInventario = consumibles.find(c=>c.nombre===it.descripcion);
-              const stockActual = enInventario ? getStockConsumible(enInventario.id) : null;
-              return \`<tr style="opacity:\${apro?1:0.4};border-bottom:1px solid var(--border)">
-                <td style="padding:8px 10px"><button onclick="toggleAprobado(\${it.id})" style="border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:\${apro?'var(--green-text)':'var(--text2)'}">\${apro?'✓ SI':'✗ NO'}</button></td>
-                <td style="padding:8px 10px">
-                  <select onchange="updateItemSouvenir(\${it.id},this.value)" style="width:100%;border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-size:12px;font-weight:\${apro?'600':'400'};background:var(--surface)">
-                    <option value="">Seleccionar consumible…</option>
-                    \${consumibles.map(c=>\`<option value="\${c.nombre}" \${it.descripcion===c.nombre?'selected':''}>\${c.nombre}</option>\`).join('')}
-                    <option value="__otro__" \${!consumibles.find(c=>c.nombre===it.descripcion)&&it.descripcion?'selected':''}>+ Otro (no en inventario)</option>
-                  </select>
-                  \${!consumibles.find(c=>c.nombre===it.descripcion)&&it.descripcion?
-                    \`<input value="\${it.descripcion||''}" onblur="updateItem(\${it.id},'descripcion',this.value)" style="width:100%;border:1px solid var(--amber);border-radius:4px;padding:2px 6px;font-size:11px;margin-top:3px;background:var(--surface)" placeholder="Nombre del item...">\`
-                    :''}
-                  \${stockActual!==null?
-                    \`<div style="font-size:10px;margin-top:2px;color:\${stockActual>0?'var(--green-text)':'var(--red)'}">
-                      \${stockActual>0?\`✓ En inventario: \${fmt(stockActual)} \${enInventario?.unidad||''} disponibles\`:'⚠ Sin stock en inventario'}
-                    </div>\`
-                    :(it.descripcion?'<div style="font-size:10px;margin-top:2px;color:var(--amber)">⚠ No disponible en inventario — requiere compra</div>':'')}
-                </td>
-                <td style="padding:8px 10px"><input value="\${it.proveedor||''}" onblur="updateItem(\${it.id},'proveedor',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;color:var(--text2)" placeholder="Proveedor..."></td>
-                <td style="padding:8px 10px;text-align:center"><input type="number" value="\${it.cantidad||1}" min="0" onblur="updateItemNum(\${it.id},'cantidad',this.value)" style="width:60px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:center"></td>
-                <td style="padding:8px 10px;text-align:right"><input type="number" value="\${it.precio_unit||0}" min="0" onblur="updateItemNum(\${it.id},'precio_unit',this.value)" style="width:88px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>
-                <td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.\${fmt(sub)}</td>
-                <td style="padding:8px 10px;text-align:right"><input type="number" value="\${it.anticipo||0}" min="0" onblur="updateItemNum(\${it.id},'anticipo',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right;color:var(--amber)"></td>
-                <td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--red)">Bs.\${fmt(saldo)}</td>
-                <td style="padding:8px 10px">
-                  <select onchange="updateItem(\${it.id},'estado',this.value)" style="border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--surface2)">
-                    <option value="pendiente" \${it.estado==='pendiente'?'selected':''}>Pendiente</option>
-                    <option value="produccion" \${it.estado==='produccion'?'selected':''}>En produccion</option>
-                    <option value="entregado" \${it.estado==='entregado'?'selected':''}>Entregado</option>
-                  </select>
-                </td>
-                <td style="padding:8px 10px"><button onclick="deleteItem(\${it.id})" style="border:none;background:none;cursor:pointer;color:var(--red);font-size:14px">✕</button></td>
-              \`}).join('')}
-          </tbody>
-          <tfoot><tr style="background:var(--surface2)">
-            <td colspan="5" style="padding:10px;text-align:right;font-weight:700;color:var(--text2)">Total aprobado:</td>
-            <td style="padding:10px;text-align:right;font-weight:700;color:var(--accent)">Bs.\${fmt(totalSub)}</td>
-            <td style="padding:10px;text-align:right;font-weight:700;color:var(--amber)">Bs.\${fmt(totalAnt)}</td>
-            <td style="padding:10px;text-align:right;font-weight:700;color:var(--red)">Bs.\${fmt(totalSub-totalAnt)}</td>
-            <td colspan="2"></td>
-          </tr></tfoot>
-        </table>
-      </div>
-      <div onclick="agregarItem()" style="padding:10px 16px;font-size:12px;color:var(--accent);cursor:pointer;border-top:1px solid var(--border)">+ Agregar souvenir</div>
-    </div>`;
+  var items = _presupItems.filter(function(i){return i.categoria==='souvenirs';});
+  var aprobados = items.filter(function(i){return i.aprobado!==false;});
+  var totalSub = aprobados.reduce(function(s,i){return s+(i.cantidad||1)*(i.precio_unit||0);},0);
+  var totalAnt = aprobados.reduce(function(s,i){return s+(i.anticipo||0);},0);
+  var consumibles = tipos.filter(function(t){return t.tipo==='consumible';});
+
+  function rowHtml(it){
+    var apro = it.aprobado!==false;
+    var sub = (it.cantidad||1)*(it.precio_unit||0);
+    var saldo = sub-(it.anticipo||0);
+    var enInv = consumibles.find(function(c){return c.nombre===it.descripcion;});
+    var stockActual = enInv ? getStockConsumible(enInv.id) : null;
+    var opts = '<option value="">Seleccionar consumible…</option>';
+    consumibles.forEach(function(c){
+      opts += '<option value="'+c.nombre+'"'+(it.descripcion===c.nombre?' selected':'')+'>'+c.nombre+'</option>';
+    });
+    var isOtro = !enInv && it.descripcion;
+    opts += '<option value="__otro__"'+(isOtro?' selected':'')+'>+ Otro (no en inventario)</option>';
+    var extraInput = isOtro ? '<input value="'+(it.descripcion||'')+'" onblur="updateItem('+it.id+',\'descripcion\',this.value)" style="width:100%;border:1px solid var(--amber);border-radius:4px;padding:2px 6px;font-size:11px;margin-top:3px;background:var(--surface)" placeholder="Nombre del item...">' : '';
+    var stockInfo = '';
+    if(stockActual!==null){
+      var sc = stockActual>0?'var(--green-text)':'var(--red)';
+      var st = stockActual>0?'✓ En inventario: '+fmt(stockActual)+' '+(enInv?enInv.unidad||'':'')+'  disponibles':'⚠ Sin stock en inventario';
+      stockInfo = '<div style="font-size:10px;margin-top:2px;color:'+sc+'">'+st+'</div>';
+    } else if(it.descripcion){
+      stockInfo = '<div style="font-size:10px;margin-top:2px;color:var(--amber)">⚠ No disponible en inventario — requiere compra</div>';
+    }
+    var estadoOpts = ['pendiente','produccion','entregado'].map(function(e){
+      return '<option value="'+e+'"'+(it.estado===e?' selected':'')+'>'+{pendiente:'Pendiente',produccion:'En produccion',entregado:'Entregado'}[e]+'</option>';
+    }).join('');
+    return '<tr style="opacity:'+(apro?1:0.4)+';border-bottom:1px solid var(--border)">'
+      +'<td style="padding:8px 10px"><button onclick="toggleAprobado('+it.id+')" style="border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:'+(apro?'var(--green-text)':'var(--text2)')+'">'+( apro?'✓ SI':'✗ NO')+'</button></td>'
+      +'<td style="padding:8px 10px">'
+        +'<select onchange="updateItemSouvenir('+it.id+',this.value)" style="width:100%;border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-size:12px;font-weight:'+(apro?'600':'400')+';background:var(--surface)">'+opts+'</select>'
+        +extraInput+stockInfo
+      +'</td>'
+      +'<td style="padding:8px 10px"><input value="'+(it.proveedor||'')+'" onblur="updateItem('+it.id+',\'proveedor\',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;color:var(--text2)" placeholder="Proveedor..."></td>'
+      +'<td style="padding:8px 10px;text-align:center"><input type="number" value="'+(it.cantidad||1)+'" min="0" onblur="updateItemNum('+it.id+',\'cantidad\',this.value)" style="width:60px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:center"></td>'
+      +'<td style="padding:8px 10px;text-align:right"><input type="number" value="'+(it.precio_unit||0)+'" min="0" onblur="updateItemNum('+it.id+',\'precio_unit\',this.value)" style="width:88px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>'
+      +'<td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.'+fmt(sub)+'</td>'
+      +'<td style="padding:8px 10px;text-align:right"><input type="number" value="'+(it.anticipo||0)+'" min="0" onblur="updateItemNum('+it.id+',\'anticipo\',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right;color:var(--amber)"></td>'
+      +'<td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--red)">Bs.'+fmt(saldo)+'</td>'
+      +'<td style="padding:8px 10px"><select onchange="updateItem('+it.id+',\'estado\',this.value)" style="border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--surface2)">'+estadoOpts+'</select></td>'
+      +'<td style="padding:8px 10px"><button onclick="deleteItem('+it.id+')" style="border:none;background:none;cursor:pointer;color:var(--red);font-size:14px">✕</button></td>'
+      +'</tr>';
+  }
+
+  cont.innerHTML = '<div class="card" style="padding:0;overflow:hidden">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)">'
+      +'<div style="font-size:13px;font-weight:700">4. Souvenirs</div>'
+      +'<div style="font-size:12px;color:var(--text2)">Aprobado: <strong style="color:var(--accent)">Bs.'+fmt(totalSub)+'</strong> &middot; Anticipo: <strong style="color:var(--amber)">Bs.'+fmt(totalAnt)+'</strong> &middot; Saldo: <strong style="color:var(--red)">Bs.'+fmt(totalSub-totalAnt)+'</strong></div>'
+    +'</div>'
+    +'<div style="overflow-x:auto">'
+    +'<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:800px">'
+    +'<thead><tr style="background:var(--surface2)">'
+      +'<th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:55px">Apro.</th>'
+      +'<th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Item (consumible)</th>'
+      +'<th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Proveedor</th>'
+      +'<th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:70px">Cant.</th>'
+      +'<th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:100px">P.Unit (Bs.)</th>'
+      +'<th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Subtotal</th>'
+      +'<th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Anticipo</th>'
+      +'<th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Saldo</th>'
+      +'<th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Estado</th>'
+      +'<th style="width:30px"></th>'
+    +'</tr></thead>'
+    +'<tbody>'+items.map(rowHtml).join('')+'</tbody>'
+    +'<tfoot><tr style="background:var(--surface2)">'
+      +'<td colspan="5" style="padding:10px;text-align:right;font-weight:700;color:var(--text2)">Total aprobado:</td>'
+      +'<td style="padding:10px;text-align:right;font-weight:700;color:var(--accent)">Bs.'+fmt(totalSub)+'</td>'
+      +'<td style="padding:10px;text-align:right;font-weight:700;color:var(--amber)">Bs.'+fmt(totalAnt)+'</td>'
+      +'<td style="padding:10px;text-align:right;font-weight:700;color:var(--red)">Bs.'+fmt(totalSub-totalAnt)+'</td>'
+      +'<td colspan="2"></td>'
+    +'</tr></tfoot>'
+    +'</table></div>'
+    +'<div onclick="agregarItem()" style="padding:10px 16px;font-size:12px;color:var(--accent);cursor:pointer;border-top:1px solid var(--border)">+ Agregar souvenir</div>'
+    +'</div>';
 }
 
 async function updateItemSouvenir(itemId, val){
@@ -3961,82 +3976,83 @@ async function updateItemSouvenir(itemId, val){
 }
 
 function renderPresupPop(cont){
-  const items = _presupItems.filter(i=>i.categoria==='pop');
-  const aprobados = items.filter(i=>i.aprobado!==false);
-  const totalSub = aprobados.reduce((s,i)=>s+(i.cantidad||1)*(i.precio_unit||0),0);
-  const totalAnt = aprobados.reduce((s,i)=>s+(i.anticipo||0),0);
-  const activosTipos = tipos.filter(t=>t.tipo==='activo');
-  cont.innerHTML = `
-    <div class="card" style="padding:0;overflow:hidden">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)">
-        <div style="font-size:13px;font-weight:700">5. POP / Material Gráfico</div>
-        <div style="font-size:12px;color:var(--text2)">Aprobado: <strong style="color:var(--accent)">Bs.\${fmt(totalSub)}</strong> · Anticipo: <strong style="color:var(--amber)">Bs.\${fmt(totalAnt)}</strong> · Saldo: <strong style="color:var(--red)">Bs.\${fmt(totalSub-totalAnt)}</strong></div>
-      </div>
-      <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:800px">
-          <thead><tr style="background:var(--surface2)">
-            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:55px">Apro.</th>
-            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Item (activo)</th>
-            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Proveedor</th>
-            <th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:70px">Cant.</th>
-            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:100px">P.Unit (Bs.)</th>
-            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Subtotal</th>
-            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Anticipo</th>
-            <th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Saldo</th>
-            <th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Estado</th>
-            <th style="width:30px"></th>
-          </tr></thead>
-          <tbody>
-            \${items.map(it=>{
-              const apro=it.aprobado!==false;
-              const sub=(it.cantidad||1)*(it.precio_unit||0);
-              const saldo=sub-(it.anticipo||0);
-              const enInventario = activosTipos.find(a=>a.nombre===it.descripcion);
-              const dispCount = enInventario ? activosDisponibles(enInventario.id).length : null;
-              return \`<tr style="opacity:\${apro?1:0.4};border-bottom:1px solid var(--border)">
-                <td style="padding:8px 10px"><button onclick="toggleAprobado(\${it.id})" style="border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:\${apro?'var(--green-text)':'var(--text2)'}">\${apro?'✓ SI':'✗ NO'}</button></td>
-                <td style="padding:8px 10px">
-                  <select onchange="updateItemPop(\${it.id},this.value)" style="width:100%;border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-size:12px;font-weight:\${apro?'600':'400'};background:var(--surface)">
-                    <option value="">Seleccionar activo…</option>
-                    \${activosTipos.map(a=>\`<option value="\${a.nombre}" \${it.descripcion===a.nombre?'selected':''}>\${a.nombre}</option>\`).join('')}
-                    <option value="__otro__" \${!activosTipos.find(a=>a.nombre===it.descripcion)&&it.descripcion?'selected':''}>+ Otro (no en inventario)</option>
-                  </select>
-                  \${!activosTipos.find(a=>a.nombre===it.descripcion)&&it.descripcion?
-                    \`<input value="\${it.descripcion||''}" onblur="updateItem(\${it.id},'descripcion',this.value)" style="width:100%;border:1px solid var(--amber);border-radius:4px;padding:2px 6px;font-size:11px;margin-top:3px;background:var(--surface)" placeholder="Nombre del item...">\`
-                    :''}
-                  \${dispCount!==null?
-                    \`<div style="font-size:10px;margin-top:2px;color:\${dispCount>0?'var(--green-text)':'var(--red)'}">
-                      \${dispCount>0?\`✓ \${dispCount} unidad(es) disponible(s) en inventario\`:'⚠ Sin unidades disponibles en inventario'}
-                    </div>\`
-                    :(it.descripcion?'<div style="font-size:10px;margin-top:2px;color:var(--amber)">⚠ No disponible en inventario — requiere adquisición</div>':'')}
-                </td>
-                <td style="padding:8px 10px"><input value="\${it.proveedor||''}" onblur="updateItem(\${it.id},'proveedor',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;color:var(--text2)" placeholder="Proveedor..."></td>
-                <td style="padding:8px 10px;text-align:center"><input type="number" value="\${it.cantidad||1}" min="0" onblur="updateItemNum(\${it.id},'cantidad',this.value)" style="width:60px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:center"></td>
-                <td style="padding:8px 10px;text-align:right"><input type="number" value="\${it.precio_unit||0}" min="0" onblur="updateItemNum(\${it.id},'precio_unit',this.value)" style="width:88px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>
-                <td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.\${fmt(sub)}</td>
-                <td style="padding:8px 10px;text-align:right"><input type="number" value="\${it.anticipo||0}" min="0" onblur="updateItemNum(\${it.id},'anticipo',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right;color:var(--amber)"></td>
-                <td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--red)">Bs.\${fmt(saldo)}</td>
-                <td style="padding:8px 10px">
-                  <select onchange="updateItem(\${it.id},'estado',this.value)" style="border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--surface2)">
-                    <option value="pendiente" \${it.estado==='pendiente'?'selected':''}>Pendiente</option>
-                    <option value="produccion" \${it.estado==='produccion'?'selected':''}>En produccion</option>
-                    <option value="entregado" \${it.estado==='entregado'?'selected':''}>Entregado</option>
-                  </select>
-                </td>
-                <td style="padding:8px 10px"><button onclick="deleteItem(\${it.id})" style="border:none;background:none;cursor:pointer;color:var(--red);font-size:14px">✕</button></td>
-              \`}).join('')}
-          </tbody>
-          <tfoot><tr style="background:var(--surface2)">
-            <td colspan="5" style="padding:10px;text-align:right;font-weight:700;color:var(--text2)">Total aprobado:</td>
-            <td style="padding:10px;text-align:right;font-weight:700;color:var(--accent)">Bs.\${fmt(totalSub)}</td>
-            <td style="padding:10px;text-align:right;font-weight:700;color:var(--amber)">Bs.\${fmt(totalAnt)}</td>
-            <td style="padding:10px;text-align:right;font-weight:700;color:var(--red)">Bs.\${fmt(totalSub-totalAnt)}</td>
-            <td colspan="2"></td>
-          </tr></tfoot>
-        </table>
-      </div>
-      <div onclick="agregarItem()" style="padding:10px 16px;font-size:12px;color:var(--accent);cursor:pointer;border-top:1px solid var(--border)">+ Agregar item POP</div>
-    </div>`;
+  var items = _presupItems.filter(function(i){return i.categoria==='pop';});
+  var aprobados = items.filter(function(i){return i.aprobado!==false;});
+  var totalSub = aprobados.reduce(function(s,i){return s+(i.cantidad||1)*(i.precio_unit||0);},0);
+  var totalAnt = aprobados.reduce(function(s,i){return s+(i.anticipo||0);},0);
+  var activosTipos = tipos.filter(function(t){return t.tipo==='activo';});
+
+  function rowHtml(it){
+    var apro = it.aprobado!==false;
+    var sub = (it.cantidad||1)*(it.precio_unit||0);
+    var saldo = sub-(it.anticipo||0);
+    var enInv = activosTipos.find(function(a){return a.nombre===it.descripcion;});
+    var dispCount = enInv ? activosDisponibles(enInv.id).length : null;
+    var opts = '<option value="">Seleccionar activo…</option>';
+    activosTipos.forEach(function(a){
+      opts += '<option value="'+a.nombre+'"'+(it.descripcion===a.nombre?' selected':'')+'>'+a.nombre+'</option>';
+    });
+    var isOtro = !enInv && it.descripcion;
+    opts += '<option value="__otro__"'+(isOtro?' selected':'')+'>+ Otro (no en inventario)</option>';
+    var extraInput = isOtro ? '<input value="'+(it.descripcion||'')+'" onblur="updateItem('+it.id+',\'descripcion\',this.value)" style="width:100%;border:1px solid var(--amber);border-radius:4px;padding:2px 6px;font-size:11px;margin-top:3px;background:var(--surface)" placeholder="Nombre del item...">' : '';
+    var stockInfo = '';
+    if(dispCount!==null){
+      var sc = dispCount>0?'var(--green-text)':'var(--red)';
+      var st = dispCount>0?'✓ '+dispCount+' unidad(es) disponible(s) en inventario':'⚠ Sin unidades disponibles en inventario';
+      stockInfo = '<div style="font-size:10px;margin-top:2px;color:'+sc+'">'+st+'</div>';
+    } else if(it.descripcion){
+      stockInfo = '<div style="font-size:10px;margin-top:2px;color:var(--amber)">⚠ No disponible en inventario — requiere adquisición</div>';
+    }
+    var estadoOpts = ['pendiente','produccion','entregado'].map(function(e){
+      return '<option value="'+e+'"'+(it.estado===e?' selected':'')+'>'+{pendiente:'Pendiente',produccion:'En produccion',entregado:'Entregado'}[e]+'</option>';
+    }).join('');
+    return '<tr style="opacity:'+(apro?1:0.4)+';border-bottom:1px solid var(--border)">'
+      +'<td style="padding:8px 10px"><button onclick="toggleAprobado('+it.id+')" style="border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:'+(apro?'var(--green-text)':'var(--text2)')+'">'+( apro?'✓ SI':'✗ NO')+'</button></td>'
+      +'<td style="padding:8px 10px">'
+        +'<select onchange="updateItemPop('+it.id+',this.value)" style="width:100%;border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-size:12px;font-weight:'+(apro?'600':'400')+';background:var(--surface)">'+opts+'</select>'
+        +extraInput+stockInfo
+      +'</td>'
+      +'<td style="padding:8px 10px"><input value="'+(it.proveedor||'')+'" onblur="updateItem('+it.id+',\'proveedor\',this.value)" style="width:100%;border:none;background:transparent;font-size:12px;color:var(--text2)" placeholder="Proveedor..."></td>'
+      +'<td style="padding:8px 10px;text-align:center"><input type="number" value="'+(it.cantidad||1)+'" min="0" onblur="updateItemNum('+it.id+',\'cantidad\',this.value)" style="width:60px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:center"></td>'
+      +'<td style="padding:8px 10px;text-align:right"><input type="number" value="'+(it.precio_unit||0)+'" min="0" onblur="updateItemNum('+it.id+',\'precio_unit\',this.value)" style="width:88px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right"></td>'
+      +'<td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--accent)">Bs.'+fmt(sub)+'</td>'
+      +'<td style="padding:8px 10px;text-align:right"><input type="number" value="'+(it.anticipo||0)+'" min="0" onblur="updateItemNum('+it.id+',\'anticipo\',this.value)" style="width:80px;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:12px;text-align:right;color:var(--amber)"></td>'
+      +'<td style="padding:8px 10px;text-align:right;font-weight:600;color:var(--red)">Bs.'+fmt(saldo)+'</td>'
+      +'<td style="padding:8px 10px"><select onchange="updateItem('+it.id+',\'estado\',this.value)" style="border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--surface2)">'+estadoOpts+'</select></td>'
+      +'<td style="padding:8px 10px"><button onclick="deleteItem('+it.id+')" style="border:none;background:none;cursor:pointer;color:var(--red);font-size:14px">✕</button></td>'
+      +'</tr>';
+  }
+
+  cont.innerHTML = '<div class="card" style="padding:0;overflow:hidden">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)">'
+      +'<div style="font-size:13px;font-weight:700">5. POP / Material Gráfico</div>'
+      +'<div style="font-size:12px;color:var(--text2)">Aprobado: <strong style="color:var(--accent)">Bs.'+fmt(totalSub)+'</strong> &middot; Anticipo: <strong style="color:var(--amber)">Bs.'+fmt(totalAnt)+'</strong> &middot; Saldo: <strong style="color:var(--red)">Bs.'+fmt(totalSub-totalAnt)+'</strong></div>'
+    +'</div>'
+    +'<div style="overflow-x:auto">'
+    +'<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:800px">'
+    +'<thead><tr style="background:var(--surface2)">'
+      +'<th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:55px">Apro.</th>'
+      +'<th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Item (activo)</th>'
+      +'<th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase">Proveedor</th>'
+      +'<th style="padding:7px 10px;text-align:center;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:70px">Cant.</th>'
+      +'<th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:100px">P.Unit (Bs.)</th>'
+      +'<th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Subtotal</th>'
+      +'<th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Anticipo</th>'
+      +'<th style="padding:7px 10px;text-align:right;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Saldo</th>'
+      +'<th style="padding:7px 10px;text-align:left;font-size:10px;color:var(--text2);font-weight:700;text-transform:uppercase;width:90px">Estado</th>'
+      +'<th style="width:30px"></th>'
+    +'</tr></thead>'
+    +'<tbody>'+items.map(rowHtml).join('')+'</tbody>'
+    +'<tfoot><tr style="background:var(--surface2)">'
+      +'<td colspan="5" style="padding:10px;text-align:right;font-weight:700;color:var(--text2)">Total aprobado:</td>'
+      +'<td style="padding:10px;text-align:right;font-weight:700;color:var(--accent)">Bs.'+fmt(totalSub)+'</td>'
+      +'<td style="padding:10px;text-align:right;font-weight:700;color:var(--amber)">Bs.'+fmt(totalAnt)+'</td>'
+      +'<td style="padding:10px;text-align:right;font-weight:700;color:var(--red)">Bs.'+fmt(totalSub-totalAnt)+'</td>'
+      +'<td colspan="2"></td>'
+    +'</tr></tfoot>'
+    +'</table></div>'
+    +'<div onclick="agregarItem()" style="padding:10px 16px;font-size:12px;color:var(--accent);cursor:pointer;border-top:1px solid var(--border)">+ Agregar item POP</div>'
+    +'</div>';
 }
 
 async function updateItemPop(itemId, val){
@@ -4049,7 +4065,18 @@ async function updateItemPop(itemId, val){
 }
 
 async function setCateringTipo(tipo){
+  if(_presupCateringTipo === tipo) return;
   _presupCateringTipo = tipo;
+  // Al cambiar tipo, borrar items del modo anterior
+  if(tipo==='externo'){
+    const toDelete = _presupItems.filter(i=>i.categoria==='catering' && i.kg_persona);
+    for(const it of toDelete){ await db.from('presupuesto_items').delete().eq('id',it.id); }
+    _presupItems = _presupItems.filter(i=>!(i.categoria==='catering' && i.kg_persona));
+  } else {
+    const toDelete = _presupItems.filter(i=>i.categoria==='catering' && !i.kg_persona);
+    for(const it of toDelete){ await db.from('presupuesto_items').delete().eq('id',it.id); }
+    _presupItems = _presupItems.filter(i=>!(i.categoria==='catering' && !i.kg_persona));
+  }
   await db.from('presupuestos').update({catering_tipo:tipo}).eq('id',_presupId);
   renderPresupuesto();
 }
