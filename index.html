@@ -3206,10 +3206,46 @@ async function confirmarAprobacion(){
     }
     sv.tipoEvento=sv.tipo_evento;sv.lugarEvento=sv.lugar_evento;sv.lineas=lineasCreadas;
     salidas.unshift(sv);
+    // Auto-crear evento si es Día de campo (demostrativo) nuevo
+    let eventoCreado = null;
+    if(s.tipo_evento === 'demostrativo' && s.nombre_evento && !s.evento_id){
+      try{
+        const evData = {
+          nombre: s.nombre_evento.trim(),
+          tipo: 'demostrativo',
+          lugar: s.lugar_evento||'',
+          zona: s.zona_evento||null,
+          fecha_inicio: s.fecha_evento||s.fecha_entrega||null,
+          fecha_fin: s.fecha_evento||s.fecha_entrega||null,
+          estado: 'planificado',
+          obs: s.observaciones||'',
+          creado_por: s.ctc_email||currentUser,
+          responsable: s.responsable_evento||null,
+          participantes: s.participantes_evento||[],
+          cultivos: s.cultivos_evento||[],
+          productos_resaltar: s.productos_resaltar_evento||[]
+        };
+        // Limpiar nulls del responsable si vacío
+        if(!evData.responsable) delete evData.responsable;
+        eventoCreado = await sbInsert('eventos', evData);
+        if(eventoCreado && eventoCreado.id){
+          eventoCreado.participantes = evData.participantes;
+          eventoCreado.cultivos = evData.cultivos;
+          eventoCreado.productos_resaltar = evData.productos_resaltar;
+          eventos_db.unshift(eventoCreado);
+        }
+      }catch(evErr){console.warn('No se pudo crear evento automático:', evErr);}
+    }
     // Update solicitud state
-    await sbUpdate('solicitudes',solId,{estado:'aprobada',salida_id:sv.id});
+    const solUpdate = {estado:'aprobada', salida_id:sv.id};
+    if(eventoCreado && eventoCreado.id) solUpdate.evento_id = eventoCreado.id;
+    await sbUpdate('solicitudes',solId,solUpdate);
     s.estado='aprobada';s.salida_id=sv.id;
-    toast('Solicitud aprobada — orden generada','success');
+    if(eventoCreado && eventoCreado.id) s.evento_id=eventoCreado.id;
+    const toastMsg = eventoCreado
+      ? 'Solicitud aprobada — orden y evento creados'
+      : 'Solicitud aprobada — orden generada';
+    toast(toastMsg,'success');
     CM('modalAprobarSol');renderAll();
     setTimeout(()=>verOrden(sv.id),300);
   }catch(err){toast('Error: '+err.message,'error');console.error(err);}
@@ -3511,6 +3547,9 @@ async function enviarSolicitudCtc(){
     if(ctcParticipantesVal.length) solData.participantes_evento = ctcParticipantesVal;
     if(ctcCultivosVal.length) solData.cultivos_evento = ctcCultivosVal;
     if(ctcProductosVal.length) solData.productos_resaltar_evento = ctcProductosVal;
+    // Incluir evento_id si hay evento existente seleccionado
+    const ctcEventoIdVal = parseInt(document.getElementById('ctcEventoId')?.value||'0')||null;
+    if(ctcEventoIdVal) solData.evento_id = ctcEventoIdVal;
     const sol = await sbInsert('solicitudes', solData);
     if(sol && sol.id){
       for(const l of lineas){
@@ -4650,13 +4689,23 @@ async function verDetalleEvento(evId){
   const [sqRes] = await Promise.all([
     db.from('solicitudes').select('*').eq('tipo_evento', ev.tipo)
   ]);
-  // Filter solicitudes by evento name (since solicitudes don't have evento_id yet)
-  const solsEvento = (sqRes.data||[]).filter(s=>s.nombre_evento===ev.nombre||s.lugar_evento===ev.lugar);
-  
-  // Get salidas linked to this event
+  // Filtrar solicitudes: primero por evento_id (FK), luego por nombre/lugar como fallback
+  const evNombreTrim = (ev.nombre||'').trim().toLowerCase();
+  const evLugarTrim = (ev.lugar||'').trim().toLowerCase();
+  const solsEvento = (sqRes.data||[]).filter(s=>
+    s.evento_id === ev.id ||
+    (s.nombre_evento||'').trim().toLowerCase() === evNombreTrim ||
+    (s.lugar_evento||'').trim().toLowerCase() === evLugarTrim
+  );
+
+  // Get salidas linked to this event — por evento_id o por nombre/lugar (trim)
   const salidasEvento = salidas.filter(s=>
-    (s.nombre_evento===ev.nombre||s.lugarEvento===ev.lugar||s.lugar_evento===ev.lugar) &&
-    (s.tipo_evento===ev.tipo||s.tipoEvento===ev.tipo)
+    s.evento_id === ev.id ||
+    (
+      ((s.nombre_evento||'').trim().toLowerCase()=== evNombreTrim ||
+       (s.lugarEvento||s.lugar_evento||'').trim().toLowerCase() === evLugarTrim) &&
+      (s.tipo_evento===ev.tipo||s.tipoEvento===ev.tipo)
+    )
   );
 
   // Get activos from salidas
