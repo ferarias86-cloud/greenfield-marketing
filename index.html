@@ -777,6 +777,23 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       </div>
       <div><label>Stock mínimo de alerta</label><input type="number" id="tiStockMin" value="1" min="0"></div>
       <div class="full"><label>Descripción</label><textarea id="tiDesc" rows="2" placeholder="Características generales del tipo…"></textarea></div>
+      <div class="full" id="tiAccesoriosSection" style="display:none">
+        <label>Accesorios incluidos <span style="font-size:11px;color:var(--text2);font-weight:400">(salen automáticamente junto con este activo)</span></label>
+        <div id="tiAccesoriosList" style="margin-bottom:8px"></div>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <div style="flex:1">
+            <select id="tiAccesorioTipoSel" style="width:100%">
+              <option value="">— Seleccionar tipo de accesorio —</option>
+            </select>
+          </div>
+          <div style="width:80px">
+            <input type="number" id="tiAccesorioCant" min="1" value="1" placeholder="Cant.">
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="agregarAccesorio()" style="white-space:nowrap">+ Añadir</button>
+        </div>
+        <div style="font-size:11px;color:var(--text2);margin-top:6px">Los accesorios se registran como activos independientes con su propio código GF-</div>
+      </div>
+      <input type="hidden" id="tiAccesoriosData" value="[]">
       <div class="full">
         <label>Foto del item</label>
         <div class="pu-area" id="puAreaTipo">
@@ -1185,7 +1202,10 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <div class="modal-title">Aprobar solicitud</div>
     <input type="hidden" id="aprobarSolId">
     <div id="aprobarSolInfo" style="background:var(--surface2);border-radius:var(--radius);padding:12px;margin-bottom:14px;font-size:13px"></div>
-    <div class="msec">Asignar ítems a entregar</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div class="msec" style="margin:0">Ítems a entregar</div>
+      <button class="btn btn-sm btn-primary" onclick="abrirAnadirItemAprobacion()">+ Añadir ítem</button>
+    </div>
     <div id="aprobarSolLineas"></div>
     <div><label>Observaciones de la entrega</label>
     <textarea id="aprobarSolObs" rows="2" placeholder="Opcional..."></textarea></div>
@@ -1193,6 +1213,36 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <button class="btn btn-danger" onclick="rechazarSolicitud()">Rechazar</button>
       <button class="btn" onclick="CM('modalAprobarSol')">Cancelar</button>
       <button class="btn btn-primary" onclick="confirmarAprobacion()">Aprobar y generar orden</button>
+    </div>
+  </div>
+</div>
+
+<!-- AÑADIR ÍTEM EN APROBACIÓN -->
+<div class="modal-overlay" id="modalAnadirItemAprobacion">
+  <div class="modal">
+    <button class="modal-close" onclick="CM('modalAnadirItemAprobacion')">×</button>
+    <div class="modal-title">Añadir ítem a la entrega</div>
+    <div class="fg">
+      <div class="full">
+        <label class="req">Tipo de ítem</label>
+        <select id="anadirItemTipoId" onchange="onAnadirItemTipoChange()">
+          <option value="">— Seleccionar —</option>
+        </select>
+      </div>
+      <div id="anadirItemCantRow" style="display:none">
+        <label class="req">Cantidad</label>
+        <input type="number" id="anadirItemCant" min="1" value="1">
+      </div>
+      <div id="anadirItemActivoRow" style="display:none">
+        <label class="req">Unidad específica</label>
+        <select id="anadirItemActivoSel">
+          <option value="">— Seleccionar —</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="CM('modalAnadirItemAprobacion')">Cancelar</button>
+      <button class="btn btn-primary" onclick="confirmarAnadirItemAprobacion()">Añadir</button>
     </div>
   </div>
 </div>
@@ -1802,20 +1852,65 @@ const SS={tipos:{c:'nombre',d:1},activos:{c:'code',d:1},solicitudes:{c:'created_
 function srt(t,c){const s=SS[t];s.d=(s.c===c)?-s.d:1;s.c=c;if(t==='tipos')renderTipos();else if(t==='activos')renderActivos();else if(t==='entradas')renderEntradas();else renderSalidas();}
 
 // ── TIPOS ─────────────────────────────────────────────────────────────────────
-function toggleAbrev(){document.getElementById('tiAbrevRow').style.display=document.getElementById('tiTipo').value==='activo'?'':'none'}
+function toggleAbrev(){
+  const esActivo=document.getElementById('tiTipo').value==='activo';
+  document.getElementById('tiAbrevRow').style.display=esActivo?'':'none';
+  document.getElementById('tiAccesoriosSection').style.display=esActivo?'':'none';
+  if(esActivo) poblarAccesorioSel();
+}
+function poblarAccesorioSel(){
+  const editId=parseInt(document.getElementById('tiEditId').value)||0;
+  const opts=tipos.filter(t=>t.tipo==='activo'&&t.id!==editId).map(t=>`<option value="${t.id}">${t.nombre}</option>`).join('');
+  document.getElementById('tiAccesorioTipoSel').innerHTML='<option value="">— Seleccionar tipo de accesorio —</option>'+opts;
+}
+function renderAccesoriosList(){
+  const data=JSON.parse(document.getElementById('tiAccesoriosData').value||'[]');
+  const cont=document.getElementById('tiAccesoriosList');
+  if(!data.length){cont.innerHTML='<div style="font-size:12px;color:var(--text2);padding:4px 0">Sin accesorios definidos</div>';return;}
+  cont.innerHTML=data.map((a,i)=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--surface2);border-radius:6px;margin-bottom:4px;font-size:13px">
+      <span>${a.nombre} <span style="color:var(--text2)">× ${a.cantidad}</span></span>
+      <button onclick="quitarAccesorio(${i})" style="background:none;border:none;cursor:pointer;color:var(--red-text);font-size:16px;line-height:1">×</button>
+    </div>`).join('');
+}
+function agregarAccesorio(){
+  const sel=document.getElementById('tiAccesorioTipoSel');
+  const tipoId=parseInt(sel.value)||0;
+  if(!tipoId){toast('Selecciona un tipo de accesorio','error');return;}
+  const cant=parseInt(document.getElementById('tiAccesorioCant').value)||1;
+  const t=gTipo(tipoId);
+  const data=JSON.parse(document.getElementById('tiAccesoriosData').value||'[]');
+  const exist=data.find(a=>a.tipo_id===tipoId);
+  if(exist){exist.cantidad+=cant;}
+  else{data.push({tipo_id:tipoId,nombre:t.nombre,cantidad:cant});}
+  document.getElementById('tiAccesoriosData').value=JSON.stringify(data);
+  renderAccesoriosList();
+}
+function quitarAccesorio(i){
+  const data=JSON.parse(document.getElementById('tiAccesoriosData').value||'[]');
+  data.splice(i,1);
+  document.getElementById('tiAccesoriosData').value=JSON.stringify(data);
+  renderAccesoriosList();
+}
 function abrirModalTipo(editId){
   document.getElementById('tiEditId').value=editId||'';
   document.getElementById('modalTipoTitulo').textContent=editId?'Editar tipo de ítem':'Nuevo tipo de ítem';
+  document.getElementById('tiAccesoriosData').value='[]';
   if(editId){
     const t=gTipo(editId);
     document.getElementById('tiNombre').value=t.nombre;document.getElementById('tiTipo').value=t.tipo;
     document.getElementById('tiAbrev').value=t.abrev||'';document.getElementById('tiUnidad').value=t.unidad||'';
     document.getElementById('tiStockMin').value=t.stockMin||0;document.getElementById('tiDesc').value=t.desc||'';
+    // Cargar accesorios existentes
+    const acs=t.accesorios||[];
+    document.getElementById('tiAccesoriosData').value=JSON.stringify(acs);
   } else {
     ['tiNombre','tiAbrev','tiUnidad','tiDesc'].forEach(x=>document.getElementById(x).value='');
     document.getElementById('tiStockMin').value=1;document.getElementById('tiTipo').value='consumible';
   }
-  toggleAbrev();OM('modalTipo');
+  toggleAbrev();
+  renderAccesoriosList();
+  OM('modalTipo');
 }
 async function guardarTipo(){
   const n=document.getElementById('tiNombre').value.trim();if(!n){toast('El nombre es obligatorio','error');return}
@@ -1823,18 +1918,19 @@ async function guardarTipo(){
   const abrev=document.getElementById('tiAbrev').value.trim();
   if(tipo==='activo'&&!abrev){toast('La abreviatura es obligatoria para activos','error');return}
   const editId=document.getElementById('tiEditId').value;
+  const accesorios=tipo==='activo'?JSON.parse(document.getElementById('tiAccesoriosData').value||'[]'):[];
   showLoading('Guardando...');
   try{
     const fotoUrl = await subirFotoTipo(n.replace(/\s+/g,'-').toLowerCase());
-    const data={nombre:n,tipo,abrev,unidad:document.getElementById('tiUnidad').value.trim()||'unidades',stock_min:parseInt(document.getElementById('tiStockMin').value)||0,descripcion:document.getElementById('tiDesc').value.trim()};
+    const data={nombre:n,tipo,abrev,unidad:document.getElementById('tiUnidad').value.trim()||'unidades',stock_min:parseInt(document.getElementById('tiStockMin').value)||0,descripcion:document.getElementById('tiDesc').value.trim(),accesorios};
     if(fotoUrl) data.foto = fotoUrl;
     if(editId){
       await sbUpdate('tipos',parseInt(editId),data);
-      const t=gTipo(parseInt(editId));Object.assign(t,data);t.stockMin=data.stock_min;t.desc=data.descripcion||'';if(fotoUrl)t.foto=fotoUrl;
+      const t=gTipo(parseInt(editId));Object.assign(t,data);t.stockMin=data.stock_min;t.desc=data.descripcion||'';t.accesorios=accesorios;if(fotoUrl)t.foto=fotoUrl;
       toast('Tipo actualizado','success');
     } else {
       const d=await sbInsert('tipos',data);
-      d.stockMin=d.stock_min||0;d.desc=d.desc||'';d.abrev=d.abrev||'';
+      d.stockMin=d.stock_min||0;d.desc=d.desc||'';d.abrev=d.abrev||'';d.accesorios=accesorios;
       tipos.push(d);toast('Tipo creado','success');
     }
     CM('modalTipo');renderAll();
@@ -3126,14 +3222,27 @@ function abrirAprobarSol(solId){
 }
 
 function renderAprobarLineas(){
-  document.getElementById('aprobarSolLineas').innerHTML=_aprobarLineas.map((l,i)=>{
+  document.getElementById('aprobarSolLineas').innerHTML=_aprobarLineas.length===0
+    ? '<div style="padding:16px;text-align:center;color:var(--text2);font-size:13px">Sin ítems. Añade al menos uno.</div>'
+    : _aprobarLineas.map((l,i)=>{
     const t=gTipo(l.tipo_id);
+    const delBtn=`<button onclick="eliminarLineaAprobacion(${i})" style="background:none;border:none;cursor:pointer;color:var(--red-text);font-size:18px;line-height:1;padding:0 4px" title="Eliminar ítem">×</button>`;
     if(l._tipo==='activo'){
       const disp=activosDisponibles(l.tipo_id);
-      const opts=disp.map(a=>`<option value="${a.id}">${a.code} — ${a.descripcion||'sin descripción'} (${ESTOP[a.estadoOp]?.l||'Operativo'})</option>`).join('');
+      const opts=disp.map(a=>`<option value="${a.id}" ${l._asignado===a.id?'selected':''}>${a.code} — ${a.descripcion||'sin descripción'} (${ESTOP[a.estadoOp]?.l||'Operativo'})</option>`).join('');
+      // Mostrar accesorios del tipo si los tiene
+      const tipoActivo=gTipo(l.tipo_id);
+      const accesoriosHtml=(tipoActivo?.accesorios||[]).length>0
+        ? `<div style="margin-top:6px;padding:6px 10px;background:var(--surface2);border-radius:6px;font-size:11px;color:var(--text2)">
+            📦 Accesorios que se incluirán automáticamente: ${(tipoActivo.accesorios||[]).map(a=>`<strong>${a.nombre}</strong> ×${a.cantidad}`).join(', ')}
+           </div>` : '';
       return `<div class="iline">
-        <div class="iline-hdr"><span class="iln">${l._tipoNombre} <span class="badge bg-blue" style="font-size:10px">Activo</span></span>
-          <span style="font-size:11px;color:var(--text2)">Solicitó: ${fmt(l.cantidad)}</span></div>
+        <div class="iline-hdr"><span class="iln">${l._tipoNombre} <span class="badge bg-blue" style="font-size:10px">Activo</span>${l._esNuevo?'<span class="badge bg-green" style="font-size:10px;margin-left:4px">Añadido</span>':''}</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            ${l._esNuevo?'':'<span style="font-size:11px;color:var(--text2)">Solicitó: '+fmt(l.cantidad)+'</span>'}
+            ${delBtn}
+          </div>
+        </div>
         <div class="fg">
           <div><label class="req">Asignar unidad específica</label>
             <select id="asl_${i}" onchange="_aprobarLineas[${i}]._asignado=parseInt(this.value)||null">
@@ -3143,29 +3252,89 @@ function renderAprobarLineas(){
           </div>
           <div><label>Condición al entregar</label>
             <select id="asc_${i}" onchange="_aprobarLineas[${i}]._condicion=this.value">
-              <option value="excelente">Excelente</option>
-              <option value="bueno">Bueno</option>
-              <option value="regular">Regular</option>
-              <option value="malo">Malo</option>
+              <option value="excelente" ${(l._condicion||'excelente')==='excelente'?'selected':''}>Excelente</option>
+              <option value="bueno" ${l._condicion==='bueno'?'selected':''}>Bueno</option>
+              <option value="regular" ${l._condicion==='regular'?'selected':''}>Regular</option>
+              <option value="malo" ${l._condicion==='malo'?'selected':''}>Malo</option>
             </select>
           </div>
         </div>
+        ${accesoriosHtml}
       </div>`;
     } else {
       const stk=getStockConsumible(l.tipo_id);
+      const val=l._cantConfirmada!=null?l._cantConfirmada:Math.min(l.cantidad,stk);
       return `<div class="iline">
-        <div class="iline-hdr"><span class="iln">${l._tipoNombre} <span class="badge bg-amber" style="font-size:10px">Consumible</span></span>
-          <span style="font-size:11px;color:var(--text2)">Solicitó: ${fmt(l.cantidad)} · Stock: ${fmt(stk)}</span></div>
+        <div class="iline-hdr"><span class="iln">${l._tipoNombre} <span class="badge bg-amber" style="font-size:10px">Consumible</span>${l._esNuevo?'<span class="badge bg-green" style="font-size:10px;margin-left:4px">Añadido</span>':''}</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:11px;color:var(--text2)">Stock: ${fmt(stk)}</span>
+            ${delBtn}
+          </div>
+        </div>
         <div class="fg">
           <div><label class="req">Cantidad a entregar</label>
-            <input type="number" min="0" max="${stk}" value="${Math.min(l.cantidad,stk)}"
+            <input type="number" min="0" max="${stk}" value="${val}"
               id="asq_${i}" oninput="_aprobarLineas[${i}]._cantConfirmada=parseInt(this.value)||0">
-            ${l.cantidad>stk?`<div style="font-size:11px;color:var(--amber-text);margin-top:3px">⚠ Stock insuficiente — solicitó ${fmt(l.cantidad)}, hay ${fmt(stk)}</div>`:''}
+            ${val>stk?`<div style="font-size:11px;color:var(--amber-text);margin-top:3px">⚠ Stock insuficiente — hay ${fmt(stk)}</div>`:''}
           </div>
         </div>
       </div>`;
     }
   }).join('');
+}
+
+function eliminarLineaAprobacion(i){
+  _aprobarLineas.splice(i,1);
+  renderAprobarLineas();
+}
+
+function abrirAnadirItemAprobacion(){
+  const sel=document.getElementById('anadirItemTipoId');
+  sel.innerHTML='<option value="">— Seleccionar —</option>'+tipos.map(t=>`<option value="${t.id}" data-tipo="${t.tipo}">${t.nombre} (${t.tipo==='activo'?'Activo':'Consumible'})</option>`).join('');
+  document.getElementById('anadirItemCantRow').style.display='none';
+  document.getElementById('anadirItemActivoRow').style.display='none';
+  document.getElementById('anadirItemCant').value=1;
+  document.getElementById('anadirItemActivoSel').innerHTML='<option value="">— Seleccionar —</option>';
+  OM('modalAnadirItemAprobacion');
+}
+
+function onAnadirItemTipoChange(){
+  const sel=document.getElementById('anadirItemTipoId');
+  const opt=sel.options[sel.selectedIndex];
+  const tipoStr=opt?.dataset?.tipo||'';
+  document.getElementById('anadirItemCantRow').style.display=tipoStr==='consumible'?'':'none';
+  document.getElementById('anadirItemActivoRow').style.display=tipoStr==='activo'?'':'none';
+  if(tipoStr==='activo'){
+    const tipoId=parseInt(sel.value)||0;
+    const disp=activosDisponibles(tipoId);
+    document.getElementById('anadirItemActivoSel').innerHTML='<option value="">— Seleccionar —</option>'+disp.map(a=>`<option value="${a.id}">${a.code} — ${a.descripcion||'sin descripción'}</option>`).join('');
+  }
+}
+
+function confirmarAnadirItemAprobacion(){
+  const tipoId=parseInt(document.getElementById('anadirItemTipoId').value)||0;
+  if(!tipoId){toast('Selecciona un tipo de ítem','error');return;}
+  const t=gTipo(tipoId);
+  if(!t){toast('Tipo no encontrado','error');return;}
+  if(t.tipo==='activo'){
+    const activoId=parseInt(document.getElementById('anadirItemActivoSel').value)||0;
+    if(!activoId){toast('Selecciona la unidad específica','error');return;}
+    _aprobarLineas.push({tipo_id:tipoId,cantidad:1,_tipo:'activo',_tipoNombre:t.nombre,_asignado:activoId,_condicion:'excelente',_esNuevo:true});
+  } else {
+    const cant=parseInt(document.getElementById('anadirItemCant').value)||0;
+    if(cant<=0){toast('La cantidad debe ser mayor a 0','error');return;}
+    // Si ya existe el mismo tipo consumible, sumar cantidad
+    const exist=_aprobarLineas.find(l=>l._tipo==='consumible'&&l.tipo_id===tipoId);
+    if(exist){
+      exist._cantConfirmada=(exist._cantConfirmada||0)+cant;
+      exist.cantidad=(exist.cantidad||0)+cant;
+    } else {
+      _aprobarLineas.push({tipo_id:tipoId,cantidad:cant,_tipo:'consumible',_tipoNombre:t.nombre,_cantConfirmada:cant,_esNuevo:true});
+    }
+  }
+  CM('modalAnadirItemAprobacion');
+  renderAprobarLineas();
+  toast('Ítem añadido','success');
 }
 
 async function confirmarAprobacion(){
@@ -3191,12 +3360,29 @@ async function confirmarAprobacion(){
       estado:'pendiente',user_name:currentUser};
     const sv=await sbInsert('salidas',salidaData);
     const lineasCreadas=[];
+    // Track activos ya asignados en esta salida para no repetir
+    const activosYaAsignados=new Set();
     for(const l of _aprobarLineas){
       if(l._tipo==='activo'&&l._asignado){
         const ld=await sbInsert('salidas_lineas',{salida_id:sv.id,tipo:'activo',tipo_id:l.tipo_id,
           activo_id:l._asignado,cantidad:1,condicion:l._condicion||'excelente',detalle:'',devuelto:false});
         ld.tipoId=ld.tipo_id;ld.activoId=ld.activo_id;ld.devuelto=false;
         salidas_lineas.push(ld);lineasCreadas.push(ld);
+        activosYaAsignados.add(l._asignado);
+        // Auto-agregar accesorios del activo
+        const tipoActivo=gTipo(l.tipo_id);
+        const accesorios=tipoActivo?.accesorios||[];
+        for(const ac of accesorios){
+          const dispAc=activosDisponibles(ac.tipo_id).filter(a=>!activosYaAsignados.has(a.id));
+          for(let q=0;q<ac.cantidad&&q<dispAc.length;q++){
+            const acActivo=dispAc[q];
+            const ald=await sbInsert('salidas_lineas',{salida_id:sv.id,tipo:'activo',tipo_id:ac.tipo_id,
+              activo_id:acActivo.id,cantidad:1,condicion:'excelente',detalle:`Accesorio de ${tipoActivo.nombre}`,devuelto:false});
+            ald.tipoId=ald.tipo_id;ald.activoId=ald.activo_id;ald.devuelto=false;
+            salidas_lineas.push(ald);lineasCreadas.push(ald);
+            activosYaAsignados.add(acActivo.id);
+          }
+        }
       } else if(l._tipo==='consumible'&&l._cantConfirmada>0){
         const ld=await sbInsert('salidas_lineas',{salida_id:sv.id,tipo:'consumible',tipo_id:l.tipo_id,
           activo_id:null,cantidad:l._cantConfirmada,condicion:null,detalle:'',devuelto:false});
