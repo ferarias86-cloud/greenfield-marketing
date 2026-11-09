@@ -1722,7 +1722,8 @@ async function doLogin(){
   err.style.display='none';showLoading('Iniciando sesión...');
   try{
     await db.auth.signOut();
-    const {data,error}=await db.auth.signInWithPassword;
+    const {data,error}=await db.auth.signInWithPassword({email,password:pass});
+    if(error) throw error;
     currentUser=email;
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('offlineBanner').style.display='none';
