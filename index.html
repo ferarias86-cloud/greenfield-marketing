@@ -2030,9 +2030,11 @@ async function guardarActivo(){
   showLoading('Guardando unidad...');
   try{
     if(editId){
-      const data={tipo_id:tipoId,desc:document.getElementById('acDesc').value.trim(),foto:document.getElementById('acFoto').value.trim()};
+      const a=gActivo(parseInt(editId));
+      const fotoUrl=await subirFoto('activos/'+(a?.code||editId));
+      const data={tipo_id:tipoId,descripcion:document.getElementById('acDesc').value.trim(),foto:fotoUrl||document.getElementById('acFoto').value.trim()};
       await sbUpdate('activos',parseInt(editId),data);
-      const a=gActivo(parseInt(editId));a.tipoId=tipoId;a.descripcion=data.descripcion||data.desc||'';a.foto=data.foto;
+      a.tipoId=tipoId;a.descripcion=data.descripcion;a.foto=data.foto;
       toast('Unidad actualizada','success');
     } else {
       const t=gTipo(tipoId);
