@@ -1567,11 +1567,14 @@ function loadFotoExistenteTipo(url){
   document.getElementById('puSizeTipo').textContent='';
   document.getElementById('puPrevTipo').style.display='flex';
 }
+function slugFoto(s){
+  return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._\/-]+/g,'-').replace(/-+/g,'-').toLowerCase();
+}
 async function subirFotoTipo(path){
   const file=window._fotoFileTipo;
   if(!file)return document.getElementById('tipoFoto').value||null;
   const ext=file.name.split('.').pop().toLowerCase();
-  const fileName=path+'_'+Date.now()+'.'+ext;
+  const fileName=slugFoto(path)+'_'+Date.now()+'.'+ext;
   const {error}=await db.storage.from('fotos-activos').upload(fileName,file,{upsert:true});
   if(error){toast('Error subiendo foto: '+error.message,'error');return null;}
   const {data:{publicUrl}}=db.storage.from('fotos-activos').getPublicUrl(fileName);
@@ -1580,7 +1583,7 @@ async function subirFotoTipo(path){
 async function subirFoto(path){
   if(!_fotoFile) return document.getElementById('acFoto').value || null;
   const ext = _fotoFile.name.split('.').pop().toLowerCase();
-  const fileName = path + '_' + Date.now() + '.' + ext;
+  const fileName = slugFoto(path) + '_' + Date.now() + '.' + ext;
   const {error} = await db.storage.from('fotos-activos').upload(fileName, _fotoFile, {upsert:true});
   if(error){ toast('Error subiendo foto: '+error.message,'error'); return null; }
   const {data:{publicUrl}} = db.storage.from('fotos-activos').getPublicUrl(fileName);
