@@ -1527,6 +1527,9 @@ function resetFoto(){
   document.getElementById('acFoto').value = '';
   const prev = document.getElementById('puPrev');
   if(prev) prev.style.display = 'none';
+  const img = document.getElementById('puImg'); if(img) img.removeAttribute('src');
+  const nm = document.getElementById('puName'); if(nm) nm.textContent = '';
+  const sz = document.getElementById('puSize'); if(sz) sz.textContent = '';
   const area = document.getElementById('puArea');
   if(area) area.querySelector('.pu-txt').textContent = 'Toca aquí para seleccionar una foto';
 }
@@ -1552,13 +1555,22 @@ function onFotoSelTipo(input){
     document.getElementById('puAreaTipo').querySelector('.pu-txt').textContent='Foto lista';
   };reader.readAsDataURL(file);
 }
-function clearFotoSelTipo(){
+function resetFotoTipo(){
   window._fotoFileTipo=null;
+  window._fotoQuitarTipo=false;
   const fi=document.getElementById('tipoFotoFile');if(fi)fi.value='';
   const hid=document.getElementById('tipoFoto');if(hid)hid.value='';
   const prev=document.getElementById('puPrevTipo');if(prev)prev.style.display='none';
+  const img=document.getElementById('puImgTipo');if(img)img.removeAttribute('src');
+  const nm=document.getElementById('puNameTipo');if(nm)nm.textContent='';
+  const sz=document.getElementById('puSizeTipo');if(sz)sz.textContent='';
+  const area=document.getElementById('puAreaTipo');if(area)area.querySelector('.pu-txt').textContent='Toca aqui para seleccionar una foto';
 }
-function resetFotoTipo(){clearFotoSelTipo();}
+function clearFotoSelTipo(){
+  // El usuario pulsó "Quitar": además de limpiar, marca que hay que borrar la foto guardada
+  resetFotoTipo();
+  window._fotoQuitarTipo=true;
+}
 function loadFotoExistenteTipo(url){
   if(!url)return;
   document.getElementById('tipoFoto').value=url;
@@ -1897,6 +1909,7 @@ function quitarAccesorio(i){
   renderAccesoriosList();
 }
 function abrirModalTipo(editId){
+  resetFotoTipo();
   document.getElementById('tiEditId').value=editId||'';
   document.getElementById('modalTipoTitulo').textContent=editId?'Editar tipo de ítem':'Nuevo tipo de ítem';
   document.getElementById('tiAccesoriosData').value='[]';
@@ -1908,6 +1921,7 @@ function abrirModalTipo(editId){
     // Cargar accesorios existentes
     const acs=t.accesorios||[];
     document.getElementById('tiAccesoriosData').value=JSON.stringify(acs);
+    if(t.foto)loadFotoExistenteTipo(t.foto);
   } else {
     ['tiNombre','tiAbrev','tiUnidad','tiDesc'].forEach(x=>document.getElementById(x).value='');
     document.getElementById('tiStockMin').value=1;document.getElementById('tiTipo').value='consumible';
@@ -1928,15 +1942,17 @@ async function guardarTipo(){
     const fotoUrl = await subirFotoTipo(n.replace(/\s+/g,'-').toLowerCase());
     const data={nombre:n,tipo,abrev,unidad:document.getElementById('tiUnidad').value.trim()||'unidades',stock_min:parseInt(document.getElementById('tiStockMin').value)||0,descripcion:document.getElementById('tiDesc').value.trim(),accesorios};
     if(fotoUrl) data.foto = fotoUrl;
+    else if(editId && window._fotoQuitarTipo) data.foto = '';
     if(editId){
       await sbUpdate('tipos',parseInt(editId),data);
-      const t=gTipo(parseInt(editId));Object.assign(t,data);t.stockMin=data.stock_min;t.desc=data.descripcion||'';t.accesorios=accesorios;if(fotoUrl)t.foto=fotoUrl;
+      const t=gTipo(parseInt(editId));Object.assign(t,data);t.stockMin=data.stock_min;t.desc=data.descripcion||'';t.accesorios=accesorios;if(fotoUrl)t.foto=fotoUrl;else if(data.foto==='')t.foto='';
       toast('Tipo actualizado','success');
     } else {
       const d=await sbInsert('tipos',data);
       d.stockMin=d.stock_min||0;d.desc=d.desc||'';d.abrev=d.abrev||'';d.accesorios=accesorios;
       tipos.push(d);toast('Tipo creado','success');
     }
+    resetFotoTipo();
     CM('modalTipo');renderAll();
   } catch(err){toast('Error: '+err.message,'error')} finally{hideLoading()}
 }
@@ -2049,6 +2065,7 @@ async function guardarActivo(){
       d.tipoId=d.tipo_id;d.estadoOp=d.estado_op||'operativo';d.fechaCompra=d.fecha_compra||'';d.costoUnitBs=0;d.costoUnitUSD=0;d.bajaFecha='';d.bajaMotivo='';
       activos.push(d);toast(`Unidad ${code} creada`,'success');
     }
+    resetFoto();
     CM('modalActivo');renderAll();
   } catch(err){toast('Error: '+err.message,'error')} finally{hideLoading()}
 }
