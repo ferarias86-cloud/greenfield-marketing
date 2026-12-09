@@ -370,12 +370,6 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <button class="nav-btn" id="navSolicitudes" onclick="showPage('solicitudes',this)">Solicitudes <span id="solPendBadge" style="display:none;background:var(--red);color:#fff;border-radius:20px;font-size:10px;padding:1px 6px;margin-left:4px;font-weight:700"></span></button>
   </nav>
   <div class="tc-bar no-print">
-    <span style="font-size:12px;color:var(--text2);font-weight:600">Moneda:</span>
-    <button class="btn btn-sm btn-primary" id="btnBs" onclick="setMoneda('Bs')">Bs</button>
-    <button class="btn btn-sm" id="btnUSD" onclick="setMoneda('USD')">USD</button>
-    <span style="font-size:12px;color:var(--text2)">TC:</span>
-    <input type="number" id="tcInput" value="6.96" min="0.01" step="0.01" style="width:75px;padding:5px 8px;font-size:13px" oninput="updateTC(this.value)">
-    <span style="font-size:12px;color:var(--text2)">Bs/USD</span>
     <span style="flex:1"></span>
     <span style="font-size:12px;color:var(--text2)">Columnas:</span>
     <button class="btn btn-sm" data-tc="compact" onclick="setTC('compact')">Compacto</button>
@@ -516,14 +510,12 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
     <div class="page" id="page-tipos">
       <div class="sh"><div class="sh-title">Tipos de ítem</div><button class="btn btn-primary" onclick="abrirModalTipo()">+ Nuevo tipo</button></div>
       <div class="card">
-        <div class="fr"><input type="text" id="filterTipo" placeholder="Buscar..." oninput="renderTipos()">
+        <div class="fr"><input type="text" id="filterTipo" placeholder="Buscar en todo: nombre, fecha, proveedor..." oninput="_db(renderTipos)">
           <select id="filterTipoTipo" onchange="renderTipos()"><option value="">Todos</option><option value="activo">Activo</option><option value="consumible">Consumible</option></select>
         </div>
         <div class="tw"><table><thead><tr>
-          <th onclick="srt('tipos','abrev')">Abrev.<span class="si">⇅</span></th>
           <th onclick="srt('tipos','nombre')">Nombre<span class="si">⇅</span></th>
           <th onclick="srt('tipos','tipo')">Tipo<span class="si">⇅</span></th>
-          <th onclick="srt('tipos','unidad')">Unidad<span class="si">⇅</span></th>
           <th>Stock mín.</th><th>Stock actual</th><th>Valor inventario</th><th></th>
         </tr></thead><tbody id="tbodyTipos"></tbody></table></div>
       </div>
@@ -537,7 +529,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       </div>
       <div class="card">
         <div class="fr">
-          <input type="text" id="filterActivo" placeholder="Buscar por código o nombre..." oninput="renderActivos()">
+          <input type="text" id="filterActivo" placeholder="Buscar en todo: código, nombre, fecha, evento..." oninput="_db(renderActivos)">
           <select id="filterActivoTipo" onchange="renderActivos()"><option value="">Todos los tipos</option></select>
           <select id="filterActivoEstado" onchange="renderActivos()">
             <option value="">Todos los estados</option>
@@ -571,7 +563,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div class="sh"><div class="sh-title">Consumibles</div></div>
       <div class="card">
         <div class="fr">
-          <input type="text" id="filterConsumible" placeholder="Buscar..." oninput="renderConsumibles()">
+          <input type="text" id="filterConsumible" placeholder="Buscar en todo: nombre, fecha, proveedor..." oninput="_db(renderConsumibles)">
         </div>
         <div class="tw"><table><thead><tr>
           <th>Nombre</th><th>Unidad</th><th>Stock actual</th><th>Stock mín.</th><th>Estado</th><th>Valor inventario</th><th></th>
@@ -587,7 +579,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       </div>
       <div class="card">
         <div class="fr">
-          <input type="text" id="filterEvento" placeholder="Buscar por nombre, lugar, zona..." oninput="renderEventos()">
+          <input type="text" id="filterEvento" placeholder="Buscar en todo: nombre, lugar, zona, fecha..." oninput="_db(renderEventos)">
           <select id="filterEventoTipo" onchange="renderEventos()">
             <option value="">Todos los tipos</option>
             <option value="demostrativo">Día de campo</option>
@@ -623,7 +615,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div class="sh"><div class="sh-title">Entradas de inventario</div><button class="btn btn-primary" onclick="abrirModalEntrada()">+ Registrar entrada</button></div>
       <div class="card">
         <div class="fr">
-          <input type="text" id="filterEntrada" placeholder="Buscar por tipo, proveedor, factura..." oninput="renderEntradas()">
+          <input type="text" id="filterEntrada" placeholder="Buscar en todo: tipo, proveedor, factura, fecha..." oninput="_db(renderEntradas)">
           <input type="date" id="filterEntradaFecha" onchange="renderEntradas()">
         </div>
         <div class="tw"><table><thead><tr>
@@ -646,7 +638,7 @@ body.tc-wide table td,body.tc-wide table th{padding:12px 16px;font-size:14px;min
       <div class="sh"><div class="sh-title">Salidas y órdenes de entrega</div><button class="btn btn-primary" onclick="abrirModalSalida()">+ Nueva orden</button></div>
       <div class="card">
         <div class="fr">
-          <input type="text" id="filterSalida" placeholder="Buscar por destinatario, código, evento..." oninput="renderSalidas()">
+          <input type="text" id="filterSalida" placeholder="Buscar en todo: destinatario, código, evento, fecha..." oninput="_db(renderSalidas)">
           <select id="filterEstadoSalida" onchange="renderSalidas()"><option value="">Todos los estados</option><option value="pendiente">Pendiente</option><option value="entregado">Entregado</option><option value="devuelto">Devuelto</option><option value="cancelado">Cancelado</option></select>
           <select id="filterItemSalida" onchange="renderSalidas()">
             <option value="">Todos los tipos de ítem</option>
@@ -1430,19 +1422,40 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));cerrarTemas()}
 });
 
+// ── BÚSQUEDA INTELIGENTE ──────────────────────────────────────────────────────
+// Sin distinguir mayúsculas ni tildes; varias palabras = todas deben aparecer (en cualquier campo).
+// Las fechas AAAA-MM-DD también se buscan como DD/MM/AAAA, así "2027" encuentra cualquier fecha de 2027.
+function _norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();}
+function _flat(v,out,depth){
+  if(v==null)return;
+  if(typeof v==='string'){
+    out.push(v);
+    const m=v.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m)out.push(m[3]+'/'+m[2]+'/'+m[1]);
+  }else if(typeof v==='number'||typeof v==='boolean'){out.push(String(v));}
+  else if(depth<4&&Array.isArray(v)){v.forEach(x=>_flat(x,out,depth+1));}
+  else if(depth<4&&typeof v==='object'){
+    Object.keys(v).forEach(k=>{
+      if(/^(id|.*_id|.*Id|foto.*|.*url.*|.*password.*)$/i.test(k))return;
+      _flat(v[k],out,depth+1);
+    });
+  }
+}
+function buscarMatch(q,...items){
+  const toks=_norm(q).split(/\s+/).filter(Boolean);
+  if(!toks.length)return true;
+  const out=[];items.forEach(i=>_flat(i,out,0));
+  const h=_norm(out.join(' '));
+  return toks.every(t=>h.includes(t));
+}
+function _db(fn){clearTimeout(fn._t);fn._t=setTimeout(fn,180);}
+function _entTipo(id){return entradas.filter(e=>(e.lineas||[]).some(l=>l.tipoId===id)).map(e=>[e.fecha,e.factura,e.proveedor,e.obs]);}
+function _salTipo(id){return salidas.filter(s=>(s.lineas||[]).some(l=>l.tipoId===id)).map(s=>[s.fecha,s.destinatario,s.nombre_evento,s.lugar_evento,s.estado]);}
+function _salActivo(id){return salidas.filter(s=>(s.lineas||[]).some(l=>l.activoId===id)).map(s=>[s.fecha,s.destinatario,s.nombre_evento,s.lugar_evento,s.estado]);}
+
 // ── CURRENCY ──────────────────────────────────────────────────────────────────
 let USD_RATE=parseFloat(localStorage.getItem('gf_usd_rate')||'6.96');
-let MONEDA=localStorage.getItem('gf_moneda')||'Bs';
-document.getElementById('tcInput').value=USD_RATE;
-function setMoneda(m,silent){
-  MONEDA=m;localStorage.setItem('gf_moneda',m);
-  const bBs=document.getElementById('btnBs'),bUSD=document.getElementById('btnUSD');
-  if(bBs)bBs.className='btn btn-sm'+(m==='Bs'?' btn-primary':'');
-  if(bUSD)bUSD.className='btn btn-sm'+(m==='USD'?' btn-primary':'');
-  if(!silent)renderAll();
-}
-function updateTC(v){const n=parseFloat(v);if(n>0){USD_RATE=n;localStorage.setItem('gf_usd_rate',n);}renderAll();}
-setMoneda(MONEDA,true);
+const MONEDA='Bs'; // Moneda fija en Bs (se quitó el selector Moneda/TC)
 
 // ── TABLE DENSITY ─────────────────────────────────────────────────────────────
 let _currentUserRole='';
@@ -1960,7 +1973,7 @@ function renderConsumibles(){
   const f=(document.getElementById('filterConsumible')?.value||'').toLowerCase();
   const tbody=document.getElementById('tbodyConsumibles');
   if(!tbody)return;
-  const list=tipos.filter(t=>t.tipo==='consumible'&&(!f||t.nombre.toLowerCase().includes(f)));
+  const list=tipos.filter(t=>t.tipo==='consumible'&&buscarMatch(f,t,_entTipo(t.id),_salTipo(t.id)));
   tbody.innerHTML=list.length?list.map(t=>{
     const stk=getStockConsumible(t.id);
     const fotoEl=t.foto
@@ -1988,7 +2001,7 @@ function renderConsumibles(){
 function renderTipos(){
   const f=document.getElementById('filterTipo').value.toLowerCase();
   const tp=document.getElementById('filterTipoTipo').value;
-  let list=tipos.filter(t=>(t.nombre.toLowerCase().includes(f)||(t.abrev||'').toLowerCase().includes(f))&&(!tp||t.tipo===tp));
+  let list=tipos.filter(t=>buscarMatch(f,t,_entTipo(t.id),_salTipo(t.id))&&(!tp||t.tipo===tp));
   const {c,d}=SS.tipos;
   list.sort((a,b)=>{let va=a[c]||'',vb=b[c]||'';return(va<vb?-1:va>vb?1:0)*d});
   document.getElementById('tbodyTipos').innerHTML=list.length?list.map(t=>{
@@ -2000,10 +2013,8 @@ function renderTipos(){
     if(esA){activos.filter(a=>a.tipoId===t.id).forEach(a=>valBs+=(a.costoUnitBs||0)+(a.costoUnitUSD||0)*USD_RATE)}
     else{const cpb=costoPromBsTipo(t.id);valBs=cpb*Math.max(getStockConsumible(t.id),0);}
     return `<tr>
-      <td>${esA?`<span class="code">GF-${t.abrev}-xxxxx</span>`:'—'}</td>
       <td><div style="font-weight:600">${t.nombre}</div><div style="font-size:11px;color:var(--text2)">${t.desc||''}</div></td>
       <td><span class="badge ${esA?'bg-blue':'bg-amber'}">${t.tipo}</span></td>
-      <td style="color:var(--text2);font-size:12px">${t.unidad}</td>
       <td style="color:var(--text2)">${fmt(t.stockMin||0)}</td>
       <td>${stockDisp}</td>
       <td>${valBs?fmtD(valBs):'—'}</td>
@@ -2012,7 +2023,7 @@ function renderTipos(){
         <button class="btn btn-sm" onclick="abrirModalTipo(${t.id})">Editar</button>
       </div></td>
     </tr>`;
-  }).join(''):'<tr><td colspan="8"><div class="empty">Sin tipos de ítem</div></td></tr>';
+  }).join(''):'<tr><td colspan="6"><div class="empty">Sin tipos de ítem</div></td></tr>';
 }
 
 // ── ACTIVOS ───────────────────────────────────────────────────────────────────
@@ -2078,7 +2089,7 @@ function renderActivos(){
   if(sel.options.length<=1){tipos.filter(t=>t.tipo==='activo').forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.nombre;sel.appendChild(o)})}
   let list=activos.filter(a=>{
     const t=gTipo(a.tipoId);
-    const match=(a.code.toLowerCase().includes(f)||(a.desc||'').toLowerCase().includes(f)||(t?.nombre||'').toLowerCase().includes(f));
+    const match=buscarMatch(f,a,t,incidentes.filter(i=>i.activoId===a.id),_salActivo(a.id));
     const matchTipo=!ft||String(a.tipoId)===String(ft);
     const matchEstado=!fe||a.estadoOp===fe;
     const enCampo=activoEnCampo(a.id);
@@ -2145,8 +2156,6 @@ function renderELineas(){
         </div>
         <div><label class="req">Cantidad</label><input type="number" min="1" value="${l.cantidad}" id="eCant_${i}" oninput="eLineas[${i}].cantidad=parseInt(this.value)||1"></div>
         <div><label>Costo unit. (Bs)</label><input type="number" min="0" step="0.01" value="${l.costoUnitBs||0}" id="eCBs_${i}" oninput="eLineas[${i}].costoUnitBs=parseFloat(this.value)||0"></div>
-        <div><label>Costo unit. (USD)</label><input type="number" min="0" step="0.01" value="${l.costoUnitUSD||0}" id="eCUSD_${i}" oninput="eLineas[${i}].costoUnitUSD=parseFloat(this.value)||0"></div>
-        <div><label>Foto (URL)</label><input type="text" value="${l.foto||''}" placeholder="https://…" oninput="eLineas[${i}].foto=this.value.trim()"></div>
         ${esA?`<div class="full" style="background:var(--blue-bg);border:1px solid var(--blue-text);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--blue-text)">
           <strong>Activo:</strong> Al guardar se crearán automáticamente <strong>${l.cantidad}</strong> unidad(es) con códigos <strong>GF-${t.abrev}-xxxxx</strong>.
         </div>`:''}
@@ -2177,7 +2186,7 @@ async function guardarEntrada(){
       if(!tipoId){toast(`Ítem ${i+1}: selecciona un tipo de ítem`,'error');hideLoading();return}
       const cant=parseInt(document.getElementById('eCant_'+i)?.value)||1;
       const cBs=parseFloat(document.getElementById('eCBs_'+i)?.value)||0;
-      const cUSD=parseFloat(document.getElementById('eCUSD_'+i)?.value)||0;
+      const cUSD=eLineas[i].costoUnitUSD||0; // el campo USD ya no se muestra; se conserva el valor existente
       const t=gTipo(tipoId);
       let activosCreados=editId?(eLineas[i].activosCreados||[]):[];
       // Create physical units for new activo entries
@@ -2228,7 +2237,7 @@ function renderEntradas(){
     const t=gTipo(l.tipoId);const cBs=(l.costoUnitBs||0)+(l.costoUnitUSD||0)*USD_RATE;
     rows.push({_eid:e.id,fecha:e.fecha,factura:e.factura,tipoNombre:t?.nombre||'—',tipoCat:t?.tipo||'—',proveedor:e.proveedor,cantidad:l.cantidad,cUnitBs:l.costoUnitBs||0,cUnitUSD:l.costoUnitUSD||0,totalBs:cBs*l.cantidad,activosCreados:l.activosCreados||[]});
   }));
-  rows=rows.filter(r=>(!ff||r.fecha===ff)&&(r.tipoNombre.toLowerCase().includes(f)||r.proveedor.toLowerCase().includes(f)||r.factura.toLowerCase().includes(f)));
+  rows=rows.filter(r=>(!ff||r.fecha===ff)&&buscarMatch(f,r));
   rows.sort((a,b)=>{let va=a[c]||'',vb=b[c]||'';return(va<vb?-1:va>vb?1:0)*d});
   document.getElementById('tbodyEntradas').innerHTML=rows.length?rows.map(r=>`
     <tr>
@@ -2406,7 +2415,7 @@ function renderSalidas(){
   const fItem=document.getElementById('filterItemSalida')?.value||'';
   const {c,d}=SS.salidas;
   let list=salidas.filter(s=>{
-    const m=s.destinatario.toLowerCase().includes(f)||(s.lugar_evento||s.lugarEvento||'').toLowerCase().includes(f)||(s.lineas||[]).some(l=>{const a=gActivo(l.activoId);const t=gTipo(l.tipoId);return(a?.code||'').toLowerCase().includes(f)||(t?.nombre||'').toLowerCase().includes(f)});
+    const m=buscarMatch(f,s,(s.lineas||[]).map(l=>[gActivo(l.activoId),gTipo(l.tipoId)]));
     return m&&(!est||s.estado===est)&&(!ev||s.tipo_evento===ev||s.tipoEvento===ev)&&(!fItem||(s.lineas||[]).some(l=>l.tipo===fItem))&&(!fItem||(s.lineas||[]).some(l=>l.tipo===fItem))&&(!ff||s.fecha===ff);
   });
   list.sort((a,b)=>{let va=a[c]||'',vb=b[c]||'';return(va<vb?-1:va>vb?1:0)*d});
@@ -5045,7 +5054,7 @@ function renderEventos(){
   const tbody = document.getElementById('tbodyEventos');
   if(!tbody) return;
   let list = eventos_db.filter(e=>{
-    const matchF = !f || e.nombre.toLowerCase().includes(f) || (e.lugar||'').toLowerCase().includes(f) || (e.zona||'').toLowerCase().includes(f);
+    const matchF = buscarMatch(f,e);
     return matchF && (!ft||e.tipo===ft) && (!fe||e.estado===fe);
   });
   tbody.innerHTML = list.length ? list.map(e=>`<tr>
