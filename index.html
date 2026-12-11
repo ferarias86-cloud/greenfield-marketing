@@ -247,6 +247,16 @@ img.zoomable{cursor:zoom-in}
 .ev-chip-sin_evento{background:#ECEFF1;color:#546E7A}
 .ev-more{font-size:10px;color:var(--text2);cursor:pointer;padding:1px 4px}
 /* ITEM SEARCH SELECTOR */
+.combo{position:relative;width:100%}
+.fr .combo{flex:1;min-width:120px;width:auto}
+.combo-input{cursor:text;padding-right:26px!important;text-overflow:ellipsis}
+.combo-arrow{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text2);pointer-events:none}
+.combo-list{position:fixed;z-index:99999;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);overflow-y:auto}
+.combo-opt{padding:8px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--border)}
+.combo-opt:last-child{border-bottom:none}
+.combo-opt.hi,.combo-opt:hover{background:var(--surface2)}
+.combo-opt.cur{font-weight:600;color:var(--accent)}
+.combo-empty{padding:12px;text-align:center;color:var(--text2);font-size:13px}
 .item-search-wrap{position:relative}
 .item-search-input{width:100%;padding:9px 12px 9px 34px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--surface);color:var(--text);transition:border-color .2s}
 .item-search-input:focus{outline:none;border-color:var(--accent)}
@@ -1453,6 +1463,92 @@ function _entTipo(id){return entradas.filter(e=>(e.lineas||[]).some(l=>l.tipoId=
 function _salTipo(id){return salidas.filter(s=>(s.lineas||[]).some(l=>l.tipoId===id)).map(s=>[s.fecha,s.destinatario,s.nombre_evento,s.lugar_evento,s.estado]);}
 function _salActivo(id){return salidas.filter(s=>(s.lineas||[]).some(l=>l.activoId===id)).map(s=>[s.fecha,s.destinatario,s.nombre_evento,s.lugar_evento,s.estado]);}
 
+// ── SELECT CON BUSCADOR ───────────────────────────────────────────────────────
+// Convierte los selectores de ítem en cuadros donde se escribe para buscar (sin scrollear).
+// El <select> original queda oculto y sigue siendo la fuente del valor, así el resto del código no cambia.
+(function(){
+  const SEL_RE=/^(eTipoId_\d+|sTyp_\d+|sAct_\d+|acTipoId|filterActivoTipo|contItemSel|anadirItemTipoId|anadirItemActivoSel|tiAccesorioTipoSel|asl_\d+)$/;
+  const valDesc=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
+  function enhance(sel){
+    if(sel._combo)return;sel._combo=true;
+    const wrap=document.createElement('div');wrap.className='combo';
+    if(sel.style.width)wrap.style.width=sel.style.width;
+    const inp=document.createElement('input');inp.type='text';inp.autocomplete='off';inp.className='combo-input';
+    const arrow=document.createElement('span');arrow.className='combo-arrow';arrow.textContent='▾';
+    const list=document.createElement('div');list.className='combo-list';list.style.display='none';
+    sel.parentNode.insertBefore(wrap,sel);
+    wrap.appendChild(inp);wrap.appendChild(arrow);wrap.appendChild(list);wrap.appendChild(sel);
+    sel.style.display='none';
+    let items=[],hi=-1,open=false;
+    const selText=()=>{const o=sel.options[sel.selectedIndex];return o&&o.value!==''?o.textContent.trim():'';};
+    const phText=()=>{const o=Array.from(sel.options).find(o=>o.value==='');return o?o.textContent.trim():'Escribir para buscar…';};
+    function sync(){if(open)return;inp.value=selText();inp.placeholder=phText();inp.disabled=sel.disabled;}
+    Object.defineProperty(sel,'value',{get(){return valDesc.get.call(sel);},set(v){valDesc.set.call(sel,v);open=false;sync();},configurable:true});
+    new MutationObserver(sync).observe(sel,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+    function place(){
+      const r=inp.getBoundingClientRect();
+      list.style.left=r.left+'px';list.style.width=r.width+'px';
+      const below=window.innerHeight-r.bottom;
+      if(below<170&&r.top>below){list.style.top='auto';list.style.bottom=(window.innerHeight-r.top+2)+'px';list.style.maxHeight=Math.min(280,r.top-12)+'px';}
+      else{list.style.bottom='auto';list.style.top=(r.bottom+2)+'px';list.style.maxHeight=Math.max(120,Math.min(280,below-12))+'px';}
+    }
+    function render(q){
+      const toks=_norm(q).split(/\s+/).filter(Boolean);
+      items=Array.from(sel.options).filter(o=>!o.disabled&&(o.value===''?!toks.length:toks.every(t=>_norm(o.textContent).includes(t))));
+      hi=items.findIndex(o=>o.value!==''&&o.value===sel.value);
+      if(hi<0)hi=items.findIndex(o=>o.value!=='');
+      if(hi<0)hi=items.length?0:-1;
+      list.textContent='';
+      if(!items.length){const d=document.createElement('div');d.className='combo-empty';d.textContent='Sin resultados';list.appendChild(d);return;}
+      items.forEach((o,i)=>{
+        const d=document.createElement('div');
+        d.className='combo-opt'+(i===hi?' hi':'')+(o.value!==''&&o.value===sel.value?' cur':'');
+        d.textContent=o.textContent.trim();d.dataset.i=i;list.appendChild(d);
+      });
+    }
+    function show(q){open=true;place();render(q);list.style.display='';const h=list.querySelector('.hi');if(h)h.scrollIntoView({block:'nearest'});}
+    function close(){open=false;list.style.display='none';sync();}
+    function choose(o){
+      if(!o)return;
+      valDesc.set.call(sel,o.value);close();inp.blur();
+      sel.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    function move(d){
+      if(!items.length)return;
+      hi=(hi+d+items.length)%items.length;
+      list.querySelectorAll('.combo-opt').forEach((e,i)=>e.classList.toggle('hi',i===hi));
+      const h=list.querySelector('.hi');if(h)h.scrollIntoView({block:'nearest'});
+    }
+    inp.addEventListener('focus',()=>{inp.select();show('');});
+    inp.addEventListener('click',()=>{if(!open){inp.select();show('');}});
+    inp.addEventListener('input',()=>show(inp.value));
+    inp.addEventListener('keydown',e=>{
+      if(e.key==='ArrowDown'){e.preventDefault();if(!open)show('');else move(1);}
+      else if(e.key==='ArrowUp'){e.preventDefault();move(-1);}
+      else if(e.key==='Enter'){if(open){e.preventDefault();choose(items[hi]);}}
+      else if(e.key==='Escape'||e.key==='Tab'){close();}
+    });
+    inp.addEventListener('blur',()=>setTimeout(close,120));
+    list.addEventListener('mousedown',e=>{
+      e.preventDefault();
+      const d=e.target.closest('.combo-opt');if(d)choose(items[parseInt(d.dataset.i)]);
+    });
+    window.addEventListener('scroll',()=>{if(open)place();},true);
+    window.addEventListener('resize',()=>{if(open)place();});
+    sync();
+  }
+  function scan(root){
+    if(!root||root.nodeType!==1)return;
+    if(root.tagName==='SELECT'){if(SEL_RE.test(root.id))enhance(root);return;}
+    root.querySelectorAll&&root.querySelectorAll('select').forEach(x=>{if(SEL_RE.test(x.id))enhance(x);});
+  }
+  function init(){
+    scan(document.body);
+    new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(scan))).observe(document.body,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+
 // ── CURRENCY ──────────────────────────────────────────────────────────────────
 let USD_RATE=parseFloat(localStorage.getItem('gf_usd_rate')||'6.96');
 const MONEDA='Bs'; // Moneda fija en Bs (se quitó el selector Moneda/TC)
@@ -1889,7 +1985,7 @@ function toggleAbrev(){
 }
 function poblarAccesorioSel(){
   const editId=parseInt(document.getElementById('tiEditId').value)||0;
-  const opts=tipos.filter(t=>t.tipo==='activo'&&t.id!==editId).map(t=>`<option value="${t.id}">${t.nombre}</option>`).join('');
+  const opts=[...tipos].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')).filter(t=>t.tipo==='activo'&&t.id!==editId).map(t=>`<option value="${t.id}">${t.nombre}</option>`).join('');
   document.getElementById('tiAccesorioTipoSel').innerHTML='<option value="">— Seleccionar tipo de accesorio —</option>'+opts;
 }
 function renderAccesoriosList(){
@@ -2031,7 +2127,7 @@ function abrirModalActivo(editId,preselTipoId){
   document.getElementById('acEditId').value=editId||'';
   document.getElementById('modalActivoTitulo').textContent=editId?'Editar unidad':'Agregar unidad de activo';
   const sel=document.getElementById('acTipoId');
-  sel.innerHTML=tipos.filter(t=>t.tipo==='activo').map(t=>`<option value="${t.id}">${t.nombre} (GF-${t.abrev}-xxxxx)</option>`).join('');
+  sel.innerHTML=[...tipos].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')).filter(t=>t.tipo==='activo').map(t=>`<option value="${t.id}">${t.nombre}</option>`).join('');
   if(editId){
     const a=gActivo(editId);sel.value=a.tipoId;
     document.getElementById('acCodePreview').value=a.code;
@@ -2086,7 +2182,7 @@ function renderActivos(){
   const fe=document.getElementById('filterActivoEstado').value;
   const fd=document.getElementById('filterActivoDisp').value;
   const sel=document.getElementById('filterActivoTipo');
-  if(sel.options.length<=1){tipos.filter(t=>t.tipo==='activo').forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.nombre;sel.appendChild(o)})}
+  if(sel.options.length<=1){tipos.filter(t=>t.tipo==='activo').sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')).forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.nombre;sel.appendChild(o)})}
   let list=activos.filter(a=>{
     const t=gTipo(a.tipoId);
     const match=buscarMatch(f,a,t,incidentes.filter(i=>i.activoId===a.id),_salActivo(a.id));
@@ -2145,7 +2241,7 @@ function abrirModalEntrada(editId){
 function addLineaEntrada(){eLineas.push({tipoId:'',cantidad:1,costoUnitBs:0,costoUnitUSD:0,foto:'',activosCreados:[]});renderELineas()}
 function delLineaEntrada(i){if(eLineas.length>1){eLineas.splice(i,1);renderELineas()}}
 function renderELineas(){
-  const opts=tipos.map(t=>`<option value="${t.id}">${t.tipo==='activo'?'[GF-'+t.abrev+'-xxxxx] ':''}${t.nombre} (${t.tipo})</option>`).join('');
+  const opts=[...tipos].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')).map(t=>`<option value="${t.id}">${t.nombre}</option>`).join('');
   document.getElementById('entradaLineas').innerHTML=eLineas.map((l,i)=>{
     const t=l.tipoId?gTipo(parseInt(l.tipoId)):null;const esA=t?.tipo==='activo';
     return `<div class="iline">
@@ -2268,7 +2364,7 @@ function abrirModalSalida(){
 function addLineaSalida(){sLineas.push({modo:'',tipoId:'',activoId:'',cantidad:1,condicion:'excelente',detalle:''});renderSLineas()}
 function delLineaSalida(i){if(sLineas.length>1){sLineas.splice(i,1);renderSLineas()}}
 function renderSLineas(){
-  const tipoOpts=tipos.map(t=>`<option value="${t.id}">${t.nombre} (${t.tipo})</option>`).join('');
+  const tipoOpts=[...tipos].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')).map(t=>`<option value="${t.id}">${t.nombre}</option>`).join('');
   document.getElementById('salidaLineas').innerHTML=sLineas.map((l,i)=>{
     const t=l.tipoId?gTipo(parseInt(l.tipoId)):null;const esA=t?.tipo==='activo';
     const unitsDisp=esA?activosDisponibles(parseInt(l.tipoId)):[];
@@ -3322,7 +3418,7 @@ function eliminarLineaAprobacion(i){
 
 function abrirAnadirItemAprobacion(){
   const sel=document.getElementById('anadirItemTipoId');
-  sel.innerHTML='<option value="">— Seleccionar —</option>'+tipos.map(t=>`<option value="${t.id}" data-tipo="${t.tipo}">${t.nombre} (${t.tipo==='activo'?'Activo':'Consumible'})</option>`).join('');
+  sel.innerHTML='<option value="">— Seleccionar —</option>'+[...tipos].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')).map(t=>`<option value="${t.id}" data-tipo="${t.tipo}">${t.nombre}</option>`).join('');
   document.getElementById('anadirItemCantRow').style.display='none';
   document.getElementById('anadirItemActivoRow').style.display='none';
   document.getElementById('anadirItemCant').value=1;
@@ -5216,7 +5312,7 @@ async function confirmarAnulacion(){
 function poblarContItemSel(){
   const sel=document.getElementById('contItemSel');if(!sel)return;
   const cur=sel.value;
-  sel.innerHTML='<option value="">— Todos los tipos —</option>'+tipos.map(t=>`<option value="${t.id}">${t.nombre} (${t.tipo})</option>`).join('');
+  sel.innerHTML='<option value="">— Todos los tipos —</option>'+[...tipos].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')).map(t=>`<option value="${t.id}">${t.nombre}</option>`).join('');
   if(cur)sel.value=cur;
 }
 function renderContMovimientos(){
